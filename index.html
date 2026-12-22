@@ -5,7 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My health record | FlareSync</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
+    select, input { font:inherit; max-width:100%; }
+    meter { width:6rem; vertical-align:middle; }
+    #history { overflow-wrap:anywhere; }
+    details { border-top:1px solid #dde6eb; padding:.8rem 0; }
+    summary { cursor:pointer; font-weight:600; }
+    ul { padding-left:1.25rem; }
+    li, #history p, label { display:block; margin:.6rem 0; }
+    li { display:list-item; }
+    button { font:inherit; padding:.7rem 1rem; background:#00685f; color:white; border:0; border-radius:.5rem; }
+    button:disabled { background:#526472; }
+    textarea { width:100%; box-sizing:border-box; }
+    #qr img, #qr canvas { max-width:100%; height:auto; margin:auto; }
+    #qr { padding:1.25rem; }
     body { margin:0; background:#f4f7fa; color:#152f45; font:1rem/1.55 system-ui,sans-serif; }
     header { background:#123348; color:white; }
     nav, main { max-width:46rem; margin:auto; padding:0 1rem; }
@@ -73,6 +87,43 @@
         <div><dt>LDL</dt><dd id="ldl"></dd></div>
       </dl>
     </section>
+    <div id="history" hidden>
+      <section>
+        <h2>Autoimmune symptom log</h2>
+        <p>Practice with made-up entries. These patient reports clear on refresh or sign-out and stay out of your medical record and shared summary.</p>
+        <form id="journal">
+          <label>Date <input type="date" id="day" required></label>
+          <label>Symptom <select id="symptom">
+            <option>Joint pain</option><option>Fatigue</option><option>Morning stiffness</option>
+            <option>Dry eyes</option><option>Dry mouth</option><option>Rash</option>
+          </select></label>
+          <label>Severity (0 to 10) <input id="score" type="number" min="0" max="10" required></label>
+          <label><input id="flare" type="checkbox"> I consider this a flare</label>
+          <button>Add entry</button>
+        </form>
+        <h3>Reported severity over time</h3>
+        <p id="log-status" role="status">No entries yet.</p>
+        <ol id="entries"></ol>
+      </section>
+      <section>
+        <h2>Health history</h2>
+        <p>Review your records before your next autoimmune care visit. Medication orders may include past prescriptions.</p>
+        <details><summary>Conditions</summary><div id="Condition">Loading…</div></details>
+        <details><summary>Allergies</summary><div id="AllergyIntolerance">Loading…</div></details>
+        <details><summary>Medication orders</summary><div id="MedicationRequest">Loading…</div></details>
+        <details><summary>Immunizations</summary><div id="Immunization">Loading…</div></details>
+      </section>
+      <section>
+        <h2>Share my summary</h2>
+        <p>This demo encrypts your International Patient Summary and uploads it to a public demo service. It includes the full patient and history records and latest matching observations, including fields beyond what’s shown here.</p>
+        <p>Anyone with the SMART Health Link or QR code can read the summary. Signing out won’t revoke it.</p>
+        <label><input type="checkbox" id="confirm" disabled> I confirm this is synthetic sandbox data and agree to upload it.</label>
+        <button id="share" disabled>Create health link</button>
+        <p id="share-status" role="status">Waiting for records…</p>
+        <textarea id="share-link" aria-label="SMART Health Link" readonly hidden></textarea>
+        <div id="qr" hidden></div>
+      </section>
+    </div>
   </main>
   <script>
     const missing = "Not recorded";
@@ -140,8 +191,10 @@
     // Show the quantity and date together, keeping zero values and marking missing numbers.
     function showRow(id, item, quantity = item?.valueQuantity) {
       const row = field(id);
+      const value = typeof quantity?.value === "number" && Math.abs(quantity.value) >= 1
+        ? Number(quantity.value.toFixed(1)) : quantity?.value;
       row.textContent = quantity?.value == null ? missing :
-        ((quantity.comparator || "") + quantity.value + " " + unit(quantity)).trim();
+        ((quantity.comparator || "") + value + " " + unit(quantity)).trim();
       const date = displayDate(measured(item));
       if (date) {
         const label = document.createElement("small");
@@ -183,8 +236,7 @@
       const latest = {};
       for (const item of observations) {
         if (item.resourceType !== "Observation" || ["cancelled", "entered-in-error"].includes(item.status)) continue;
-        const ref = item.subject?.reference;
-        if (ref && !("/" + ref).replace(/\/_history\/[^/]+$/, "").endsWith("/Patient/" + client.patient.id)) continue;
+        if (!belongsTo(item, client.patient.id)) continue;
         for (const code of codes) {
           if (!matches(item, code)) continue;
           const time = Date.parse(measured(item));
@@ -192,6 +244,7 @@
           if (!latest[code] || isNaN(previous) || time > previous) latest[code] = item;
         }
       }
+      summary.Observation = [...new Set(Object.values(latest))];
       if (!Object.keys(latest).length) {
         field("message").textContent = "This sandbox patient has no matching observations.";
         return;
@@ -213,6 +266,7 @@
         if (!client.patient.id) throw new Error("Missing patient");
         field("sign-out").hidden = false;
         const patient = await client.patient.read();
+        summary.patient = patient;
         field("name").textContent = formatName(patient);
         field("gender").textContent = patient.gender || missing;
         field("birth").textContent = displayDate(patient.birthDate) || missing;
@@ -226,11 +280,7 @@
         field("signed-out").hidden = false;
         return;
       }
-      try {
-        await loadResults(client);
-      } catch {
-        field("message").textContent = "We couldn’t load your results. Please try again later.";
-      }
+      await prepareSummary(client);
     }
 
     // Clear the browser session and return to the sign-in links without requesting patient data.
@@ -239,6 +289,230 @@
       sessionStorage.clear();
       location.replace("./");
     });
+    const summary = {};
+    const historyTypes = {
+      Condition: "Conditions", AllergyIntolerance: "Allergies",
+      MedicationRequest: "Medication orders", Immunization: "Immunizations"
+    };
+
+    // Verify each record belongs to the selected patient before displaying or sharing it.
+    function belongsTo(item, id) {
+      const ref = (item.subject || item.patient)?.reference;
+      return !!ref && ("/" + ref).replace(/\/_history\/[^/]+$/, "").endsWith("/Patient/" + id);
+    }
+
+    // Read the coded description for each history entry, including orders and vaccine status.
+    function historyLabel(item) {
+      const label = codeText(item.medicationCodeableConcept || item.vaccineCode || item.code)
+        || item.medicationReference?.display || item.medicationReference?.reference || "Description unavailable";
+      const when = item.authoredOn || item.occurrenceDateTime || item.recordedDate || item.onsetDateTime;
+      return [label, item.status, codeText(item.clinicalStatus), codeText(item.verificationStatus),
+        displayDate(when)].filter(Boolean).join(" · ");
+    }
+
+    // Request all pages of one history type. Empty records and failed searches have different messages.
+    async function loadHistory(client, type) {
+      const box = field(type);
+      try {
+        const rows = await client.request(type + "?patient=" + encodeURIComponent(client.patient.id),
+          { flat: true, pageLimit: 0 });
+        const list = document.createElement("ul");
+        const records = [];
+        for (const item of rows) {
+          if (item.resourceType !== type || !belongsTo(item, client.patient.id)) continue;
+          if (item.status === "entered-in-error" || item.verificationStatus?.coding?.some(
+            // Ignore records marked as entered in error.
+            coding => coding.code === "entered-in-error")) continue;
+          const li = document.createElement("li");
+          li.textContent = historyLabel(item);
+          list.append(li);
+          records.push(item);
+        }
+        box.replaceChildren(records.length ? list : "No records returned for this patient.");
+        summary[type] = records;
+      } catch {
+        box.textContent = "Unable to load these records. Please try again later.";
+      }
+    }
+
+    // Load all five searches independently. Enable demo sharing only after every search succeeds.
+    async function prepareSummary(client) {
+      field("history").hidden = false;
+      const searches = [loadResults(client)];
+      for (const type of Object.keys(historyTypes)) searches.push(loadHistory(client, type));
+      await Promise.allSettled(searches);
+      if (!summary.Observation) field("message").textContent = "We couldn’t load your results. Please try again later.";
+      if (Object.keys(summary).length !== 6) {
+        field("share-status").textContent = "Some records couldn’t load. Sharing is unavailable.";
+      } else if (new URL(client.state.serverUrl).origin === "https://launch.smarthealthit.org") {
+        field("confirm").disabled = false;
+        field("share-status").textContent = "";
+      } else {
+        field("share-status").textContent = "Sharing is available only in the SMART Health IT sandbox.";
+      }
+    }
+
+    // Permit upload only after the user confirms these are synthetic test records.
+    field("confirm").onchange = function () {
+      field("share").disabled = !this.checked;
+    };
+
+    // Encrypt and upload only on demand. Keep access links out of error messages.
+    field("share").onclick = async function () {
+      this.disabled = field("confirm").disabled = true;
+      try {
+        await createHealthLink(summary);
+      } catch {
+        field("share-status").textContent = field("share-link").value
+          ? "The QR code failed. Copy the link below." : "Couldn’t create a link. Please try again later.";
+        if (!field("share-link").value) this.disabled = field("confirm").disabled = false;
+      }
+    };
+
+    // Build a demo IPS document with the patient first after the Composition and unique internal references.
+    function ipsBundle(data) {
+      const now = new Date().toISOString();
+      const patientURL = "urn:uuid:" + crypto.randomUUID();
+      const composition = {
+        resourceType: "Composition", id: crypto.randomUUID(), status: "final",
+        type: loinc("60591-5", "Patient summary Document"),
+        subject: { reference: patientURL }, date: now, author: [{ display: "FlareSync demo" }],
+        title: "International Patient Summary", section: []
+      };
+      const entries = [
+        { fullUrl: "urn:uuid:" + composition.id, resource: composition },
+        { fullUrl: patientURL, resource: data.patient }
+      ];
+      for (const [type, code, title] of [
+        ["AllergyIntolerance", "48765-2", "Allergies and intolerances"],
+        ["MedicationRequest", "10160-0", "Medication orders"],
+        ["Condition", "11450-4", "Problems"],
+        ["Immunization", "11369-6", "Immunizations"],
+        ["Observation", "30954-2", "Selected recent observations"]
+      ]) {
+        const section = { title, code: loinc(code, title) };
+        if (!data[type].length) section.emptyReason = { text: "No matching records returned" };
+        for (const original of data[type]) {
+          const resource = structuredClone(original);
+          resource[resource.subject ? "subject" : "patient"] = { reference: patientURL };
+          const fullUrl = "urn:uuid:" + crypto.randomUUID();
+          entries.push({ fullUrl, resource });
+          (section.entry ||= []).push({ reference: fullUrl });
+        }
+        composition.section.push(section);
+      }
+      return { resourceType: "Bundle", type: "document", timestamp: now,
+        identifier: { system: "urn:ietf:rfc:3986", value: "urn:uuid:" + crypto.randomUUID() }, entry: entries };
+    }
+
+    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
+    // then put that short manifest URL in the link. Spec:
+    // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
+    async function createHealthLink(data) {
+      var status = document.getElementById("share-status");
+      status.textContent = "Encrypting the summary…";
+      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      var bundle = ipsBundle(data);
+      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      var key = base64url(keyBytes);
+      var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
+        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
+        .encrypt(keyBytes);
+
+      status.textContent = "Hosting the encrypted file…";
+      var created = await fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      });
+      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
+      var shl = await created.json();
+      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
+        method: "POST",
+        headers: {
+          "content-type": "application/fhir+json",
+          authorization: "Bearer " + shl.managementToken
+        },
+        body: token
+      });
+      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+
+      var payload = {
+        url: "https://api.vaxx.link/api/shl/" + shl.id,
+        key: key,
+        label: "International Patient Summary"
+      };
+      var shlink = "shlink:/" + base64url(JSON.stringify(payload));
+      var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
+
+      var box = document.getElementById("share-link");
+      box.hidden = false;
+      box.value = viewer;
+      await drawQr(viewer);
+      status.textContent = "Scan this code, or copy the link.";
+    }
+
+    // Draw the viewer URL as a QR code for the recipient to scan.
+    function drawQr(text) {
+      var holder = document.getElementById("qr");
+      holder.hidden = false;
+      holder.textContent = "";
+      new QRCode(holder, {
+        text: text,
+        width: 240,
+        height: 240,
+        correctLevel: QRCode.CorrectLevel.L
+      });
+    }
+
+    // Label the summary sections with standard LOINC codes.
+    function loinc(code, display) {
+      return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
+    }
+
+    // Read the description or first available coding for a history item.
+    function codeText(codeable) {
+      if (!codeable) return "";
+      if (codeable.text) return codeable.text;
+      var coding = (codeable.coding || [])[0];
+      return (coding && (coding.display || coding.code)) || "";
+    }
+
+    // Encode the key and link payload using URL-safe characters.
+    function base64url(value) {
+      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      var binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    }
+
+    // Keep practice entries in page memory only. Plot dated scores without estimating missing days.
+    const reports = [];
+    const today = new Date();
+    field("day").max = field("day").value = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
+      .toISOString().slice(0, 10);
+    field("journal").onsubmit = function (event) {
+      event.preventDefault();
+      reports.push({ day: field("day").value, symptom: field("symptom").value,
+        score: field("score").valueAsNumber, flare: field("flare").checked });
+      // Sort by calendar date so earlier entries appear first.
+      reports.sort((a, b) => a.day.localeCompare(b.day));
+      field("entries").replaceChildren();
+      for (const report of reports) {
+        const row = document.createElement("li");
+        const bar = document.createElement("meter");
+        bar.max = 10;
+        bar.value = report.score;
+        bar.setAttribute("aria-label", report.symptom + " severity");
+        row.append(displayDate(report.day) + " · " + report.symptom + " · " + report.score +
+          "/10 " + (report.flare ? "· Flare " : ""), bar);
+        field("entries").append(row);
+      }
+      field("log-status").textContent = "Entries on this page: " + reports.length;
+      field("score").value = "";
+      field("flare").checked = false;
+    };
+
     openRecord();
   </script>
 </body>
