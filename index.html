@@ -9,6 +9,11 @@
   <style>
     select, input { font:inherit; max-width:100%; }
     meter { width:6rem; vertical-align:middle; }
+    #months { list-style:none; padding:0; }
+    #months li { margin:1rem 0; }
+    #months b { display:block; }
+    .track { display:block; height:.8rem; background:#e6ebef; border-radius:.3rem; overflow:hidden; }
+    .track span { display:block; height:100%; background:#08796d; }
     #history { overflow-wrap:anywhere; }
     details { border-top:1px solid #dde6eb; padding:.8rem 0; }
     summary { cursor:pointer; font-weight:600; }
@@ -104,6 +109,11 @@
         <h3>My flare summary</h3>
         <p id="flare-summary" role="status">Mark an entry as a flare to see your summary here.</p>
         <small>Each date counts once, even if you log several symptoms. A flare can last more than one day. Only entries on this page count.</small>
+        <div id="monthly" hidden>
+          <h3>Flare days by month</h3>
+          <small>Bars count days marked as a flare on a scale of 0–31. Only months with entries appear. Unlogged days are unknown.</small>
+          <ul id="months"></ul>
+        </div>
         <h3>Reported severity over time</h3>
         <p id="log-status" role="status">No entries yet.</p>
         <ol id="entries"></ol>
@@ -508,6 +518,36 @@
     const today = new Date();
     field("day").max = field("day").value = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
       .toISOString().slice(0, 10);
+    // Group the dated reports by month. Count each logged date once, even with multiple symptoms.
+    function drawMonths() {
+      const months = new Map();
+      for (const report of reports) {
+        const key = report.day.slice(0, 7);
+        if (!months.has(key)) months.set(key, { logged: new Set(), flares: new Set() });
+        const month = months.get(key);
+        month.logged.add(report.day);
+        if (report.flare) month.flares.add(report.day);
+      }
+      field("months").replaceChildren();
+      for (const [key, month] of months) {
+        const row = document.createElement("li");
+        const title = document.createElement("b");
+        title.textContent = new Date(key + "-01").toLocaleDateString("en-US",
+          { month: "long", year: "numeric", timeZone: "UTC" });
+        const track = document.createElement("span");
+        track.className = "track";
+        track.setAttribute("aria-hidden", "true");
+        const bar = document.createElement("span");
+        const count = month.flares.size;
+        bar.style.width = (100 * count / 31) + "%";
+        track.append(bar);
+        row.append(title, count + (count === 1 ? " flare day" : " flare days") +
+          " · " + month.logged.size + (month.logged.size === 1 ? " day logged" : " days logged"), track);
+        field("months").append(row);
+      }
+      field("monthly").hidden = !months.size;
+    }
+
     // Count only checked reports and distinct calendar days. Never infer episodes from a score.
     function summarizeFlares() {
       const days = new Set();
@@ -533,6 +573,7 @@
       // Sort by calendar date so earlier entries appear first.
       reports.sort((a, b) => a.day.localeCompare(b.day));
       summarizeFlares();
+      drawMonths();
       field("entries").replaceChildren();
       for (const report of reports) {
         const row = document.createElement("li");
