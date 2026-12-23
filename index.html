@@ -84,6 +84,12 @@
     #metrics #severityIcon svg,output,.score { background:var(--tone,var(--lilac)); }
     .score,.flare,output { padding:var(--xs) var(--sm); border-radius:var(--control); color:var(--ink); font-weight:var(--bold); font-size:var(--small); }
     .flare { margin-left:var(--sm); }
+    .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+    #local-choice { margin-block:var(--space); }
+    #local-choice label { background:none; margin:0; padding:var(--sm) 0; min-height:var(--touch); }
+    #journal-note { font-size:var(--small); margin-block:var(--xs); }
+    #sharing details { margin-block:var(--space); border-bottom:1px solid var(--border); }
+    #sharing details p { margin-top:0; }
     #log,#sharing { max-width:42rem; margin:auto; }
     label { display:block; margin:var(--lg) 0; font-weight:var(--bold); }
     select,input:not([type=checkbox]),textarea { display:block; width:100%; min-width:0; min-height:var(--touch); padding:var(--md); margin:var(--xs) 0; border:1px solid var(--plum); border-radius:var(--control); background:var(--white); }
@@ -128,7 +134,7 @@
     <section id="identity" aria-label="Patient details" hidden>
 
       <dl>
-        <div><dt>Sandbox patient</dt><dd id="name"></dd><dd><small>Patient ID <span id="patient-id"></span></small></dd></div>
+        <div><dt class="sr-only">Patient name</dt><dd id="name"></dd><dd><small>Patient ID <span id="patient-id"></span></small></dd></div>
         <div><dt>Gender</dt><dd id="gender"></dd></div>
         <div><dt>Birth date</dt><dd id="birth"></dd></div>
         <div><dt>Age</dt><dd id="age"></dd></div>
@@ -148,24 +154,19 @@
           <div><dt id="severityIcon"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Avg. flare severity</dt><dd id="mean">—</dd></div>
           <div><dt><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v15H4zM8 9h8M8 13h8M8 17h4"/></svg>Symptom entries</dt><dd id="reportCount">0</dd></div>
         </dl>
-        <p id="flare-summary" role="status">Log a symptom to start your summary for this session.</p>
+        <p id="flare-summary" role="status">Add your first symptom to see your summary.</p>
         <div class="columns">
           <section><h3><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M12 20V4M20 20v-6"/></svg>Flare days by month</h3>
             <p id="placeholder">Your chart will appear after your first entry.</p>
             <div id="monthly" hidden><ul id="months"></ul></div>
-            <small>The longest bar shows the most flare days logged in a month. Each date counts once. Unlogged days are unknown.</small>
+            <small>Each day counts once. Unlogged days are unknown.</small>
           </section>
           <section><h3><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 108-8 8 8 0 00-8 8M12 7v5l3 2"/></svg>Symptom history</h3><p id="log-status" role="status">No entries yet.</p><ol id="entries"></ol></section>
         </div>
       </div>
       <section id="log" class="page" hidden>
         <h2>Log a symptom</h2>
-        <p>Use made-up symptoms only. These entries stay out of your medical record and shared summary.</p>
-        <div id="local-choice" hidden>
-          <label><input type="checkbox" id="remember" autocomplete="off"> Remember practice entries on this browser</label>
-          <small>Anyone using this browser profile could read saved entries. Avoid shared computers. Uncheck to delete the saved copy for this patient.</small>
-        </div>
-        <p id="journal-note" role="status">Unsaved entries clear on refresh or sign-out.</p>
+        <small>Demo only · Use fictional data.</small>
         <form id="journal">
           <label>Date <input type="date" id="day" required></label>
           <label>Symptom <select id="symptom">
@@ -176,7 +177,11 @@
             <input id="score" aria-label="Symptom severity from 0 to 10" type="range" min="0" max="10" value="5"></label>
           <div class="row"><small>0 · None</small><small>10 · Worst</small></div>
           <label><input id="flare" type="checkbox"> I consider this a flare</label>
-          <button>Add entry &amp; view summary</button>
+          <div id="local-choice" hidden>
+            <label><input type="checkbox" id="remember" autocomplete="off" aria-describedby="journal-note"> Save entries in this browser</label>
+            <p id="journal-note" role="status">Leave off on shared devices. Entries clear on refresh or sign-out.</p>
+          </div>
+          <button>Add entry</button>
         </form>
 
       </section>
@@ -194,7 +199,7 @@
 
         <section>
         <h2>Health history</h2>
-        <p>Review your records before your next autoimmune care visit. Medication orders may include past prescriptions.</p>
+        <p>Medication orders may include past prescriptions.</p>
         <details><summary>Conditions</summary><div id="Condition">Loading…</div></details>
         <details><summary>Allergies</summary><div id="AllergyIntolerance">Loading…</div></details>
         <details><summary>Medication orders</summary><div id="MedicationRequest">Loading…</div></details>
@@ -204,10 +209,13 @@
       </div>
       <section id="sharing" class="page" hidden>
         <h2>Share my health record</h2>
-        <p>The link excludes your practice symptom log and flare summary.</p>
-        <p>This demo encrypts your International Patient Summary and uploads it to a public demo service. It includes the full patient and history records and latest matching observations, including fields beyond what’s shown here.</p>
-        <p>Anyone with the SMART Health Link or QR code can read the summary. Signing out won’t revoke it.</p>
-        <label><input type="checkbox" id="confirm" disabled> I confirm this is synthetic sandbox data and agree to upload it.</label>
+        <p>Anyone with the link or QR code can read your summary, even after you sign out.</p>
+        <details>
+          <summary>What’s included?</summary>
+          <p>Your patient details, health history and latest matching results, including details beyond what you see here.</p>
+          <p>Your symptom log and flare summary aren’t shared.</p>
+        </details>
+        <label><input type="checkbox" id="confirm" disabled> I agree to upload this encrypted test summary to a public demo service. It contains no real patient data.</label>
         <button id="share" disabled>Create health link</button>
         <p id="share-status" role="status">Waiting for records…</p>
         <textarea id="share-link" aria-label="SMART Health Link" readonly hidden></textarea>
@@ -336,7 +344,7 @@
       }
       summary.Observation = [...new Set(Object.values(latest))];
       if (!Object.keys(latest).length) {
-        field("message").textContent = "This sandbox patient has no matching observations.";
+        field("message").textContent = "No matching results found.";
         return;
       }
       showRow("height", latest["8302-2"]);
@@ -651,7 +659,7 @@
         }
         for (const entry of saved) reports.push(entry);
         if (reports.length) renderReports();
-        field("journal-note").textContent = "Saving practice entries for this patient on this browser.";
+        field("journal-note").textContent = "Others using this browser can see saved entries. Uncheck to delete the saved copy.";
       } catch {
         field("journal-note").textContent = "Couldn’t read saved entries. New entries are temporary.";
         field("log-status").textContent = "Couldn’t read saved entries.";
@@ -674,12 +682,12 @@
           const next = JSON.stringify(reports);
           localStorage.setItem(journalKey, next);
           savedCopy = next;
-          field("journal-note").textContent = "Saved on this browser for this patient.";
-          field("log-status").textContent = "Saved on this browser · Most recent first";
+          field("journal-note").textContent = "Others using this browser can see saved entries. Uncheck to delete the saved copy.";
+          field("log-status").textContent = "Saved in this browser";
         } else if (savedCopy !== null) {
           localStorage.removeItem(journalKey);
           savedCopy = null;
-          field("journal-note").textContent = "Saved copy removed. Entries clear on refresh or sign-out.";
+          field("journal-note").textContent = "Saved copy deleted. Entries clear on refresh or sign-out.";
           field("log-status").textContent = "This session only";
         }
       } catch {
@@ -747,8 +755,8 @@
       field("reportCount").textContent = reports.length;
       field("placeholder").hidden = true;
       field("flare-summary").textContent = count
-        ? count + (count === 1 ? " entry marked as a flare" : " entries marked as flares") + " · Average based on marked entries only."
-        : "No entries marked as a flare on this page.";
+        ? count + (count === 1 ? " entry marked as a flare" : " entries marked as flares")
+        : "No entries marked as flares.";
     }
 
     // Add a symptom, then refresh the flare totals and dated list.
@@ -800,7 +808,7 @@
         field("entries").prepend(row);
       }
       field("log-status").textContent = field("remember").checked
-        ? "Saved on this browser · Most recent first" : "This session · Most recent first";
+        ? "Saved in this browser" : "This session only";
     }
 
     openRecord();
