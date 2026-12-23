@@ -147,17 +147,49 @@
     #treatment { align-items:start; }
     #treatment select { width:auto; padding:var(--sm); }
     #treatment section > div:last-child { margin-top:var(--md); }
-    #visit-filter { width:auto; }
     @media(max-width:41.99rem) {
       #views button:last-child { grid-column:1/-1; }
     }
+    .stack { display:grid; gap:var(--lg); min-width:0; }
+    #record select { width:auto; padding:var(--sm); }
+    #identity .allergies { flex:1 0 100%; border-top:1px solid var(--lavender); padding-top:var(--sm); }
+    .allergies dt,.allergies dd { display:inline; }
+    .allergies dt { margin-right:var(--sm); font-weight:var(--bold); color:var(--plum); }
+    #treatment .records li { padding-block:var(--sm); }
+    #treatment .records summary { display:flex; align-items:center; gap:var(--xs); }
+    #treatment .records summary::before { content:"＋"; }
+    #treatment .records details[open] summary::before { content:"−"; }
+    #treatment .records small { margin:0; }
+    .med-dates { display:flex; flex-wrap:wrap; gap:0 var(--md); }
+    @media(min-width:48rem) {
+      #treatment .records li { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 9rem; align-items:baseline; gap:var(--space); }
+      #treatment .records summary { justify-content:flex-end; }
+      #treatment .records details[open] { grid-column:1/-1; }
+      #treatment .records details[open] summary { justify-content:flex-start; }
+    }
+    #choices { min-width:0; margin-block:var(--lg); padding:0; border:0; }
+    #choices legend { font-weight:var(--bold); margin-bottom:var(--sm); padding:0; }
+    #choices label { margin:0; padding:var(--sm); min-height:var(--touch); display:flex; align-items:center; gap:var(--sm); }
+    #choices input { flex-shrink:0; margin:0; }
+    #options { display:grid; gap:var(--xs); margin-top:var(--xs); }
+    #options label { background:var(--white); border:1px solid var(--border); }
+    #options label:has(:checked) { border-color:var(--plum); background:var(--cream); }
+    #options label:has(:disabled) { color:var(--muted); }
+    #options small { display:block; font-weight:var(--regular); }
+    #sharing p { font-size:var(--small); }
+    @media(min-width:38rem) { #options { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    #paper { display:none; }
     @media print {
-      body:has(#overview:not([hidden])) { background:var(--white); }
-      body:has(#overview:not([hidden])) :is(header,#views,#review,button,#log-status,h1,.level,.track) { display:none; }
-      #overview .columns { display:block; }
-      #overview section,#overview li { break-inside:auto; box-shadow:none; }
-      #overview #entries li,#overview #months li { break-inside:avoid; }
-      #metrics { grid-template-columns:repeat(3,1fr); }
+      @page { margin:14mm; }
+      body:has(#overview:not([hidden])) { background:white; }
+      body:has(#overview:not([hidden])) > :is(header,main) { display:none; }
+      body:has(#overview:not([hidden])) #paper { display:block; color:black; font:11pt/1.3 var(--body); }
+      #paper h1 { font:var(--strong) 16pt/1.2 var(--body); margin:0 0 4pt; }
+      #paper p { margin:3pt 0; color:inherit; }
+      #paper table { width:100%; margin-top:8pt; border-collapse:collapse; font-size:10.5pt; }
+      #paper td,#paper th { padding:4pt; border-bottom:1px solid var(--lavender); text-align:left; vertical-align:top; }
+      #paper td:first-child { white-space:nowrap; }
+      #paper tr { break-inside:avoid; }
     }
   </style>
 </head>
@@ -187,6 +219,7 @@
         <div><dt>Gender</dt><dd id="gender"></dd></div>
         <div><dt>Birth date</dt><dd id="birth"></dd></div>
         <div><dt>Age</dt><dd id="age"></dd></div>
+        <div class="allergies"><dt>Allergies</dt><dd id="allergy-names" aria-live="polite">Loading…</dd></div>
       </dl>
     </section>
     <div id="history" hidden>
@@ -262,21 +295,15 @@
           <label id="custom-wrap" hidden>Medication name
             <input id="custom-med" type="text" maxlength="180" autocomplete="off" disabled required pattern=".*\S.*">
           </label>
-          <label id="effect-wrap" hidden>How did the symptom change after taking it?
-            <select id="effect" disabled required>
-              <option value="">Select a response</option><option>Much better</option><option>A little better</option>
-              <option>No change</option><option>Worse</option><option>Not sure yet</option>
-            </select>
-          </label>
           <div id="local-choice" hidden>
             <label><input type="checkbox" id="remember" autocomplete="off" aria-describedby="journal-note"> Save entries in this browser</label>
             <p id="journal-note" role="status">Leave off on shared devices. Entries clear on refresh or sign-out.</p>
           </div>
-          <button>Add entry</button>
+          <button id="add-entry">Add entry</button>
         </form>
 
       </section>
-      <div id="treatment" class="page columns" hidden>
+      <div id="treatment" class="page" hidden>
         <section>
           <div class="row">
             <h2>Medications</h2>
@@ -289,40 +316,62 @@
           <p id="med-status" role="status">Loading medications…</p>
           <div id="medications"></div>
         </section>
-        <section>
-          <div class="row"><h2>How I felt after taking medication</h2><button data-page="log">Log symptom</button></div>
-          <p>Patient-reported changes · All dates</p>
-          <div id="responses">Log a symptom with a medication to track how you felt afterward.</div>
-        </section>
       </div>
       <div id="record" class="page columns" hidden>
-        <section id="recent" hidden>
-          <h2>Result history</h2>
-          <p role="status" id="message">Loading results…</p>
-          <div id="results"></div>
-        </section>
-        <section>
-          <div class="row">
-            <h2>Visit history</h2>
-            <select id="visit-filter" aria-label="Filter visit history" disabled>
-              <option value="">All visits</option><option>Hospital admission</option>
-              <option>Emergency department</option><option>Urgent or immediate care</option>
-            </select>
-          </div>
-          <div id="Encounter">Loading…</div>
-        </section>
-        <section><h2>Medical conditions</h2><div id="Condition">Loading…</div></section>
-        <section><h2>Allergies</h2><div id="AllergyIntolerance">Loading…</div></section>
-        <section><h2>Immunizations</h2><div id="Immunization">Loading…</div></section>
+        <div class="stack">
+          <section id="recent" hidden>
+            <h2>Result history</h2>
+            <p role="status" id="message">Loading results…</p>
+            <div id="results"></div>
+          </section>
+          <section>
+            <div class="row">
+              <h2>Medical conditions</h2>
+              <select id="condition-filter" aria-label="Filter medical conditions" disabled>
+                <option value="">All statuses</option><option value="active">Active</option>
+                <option value="resolved">Resolved</option><option value="other">Other statuses</option>
+              </select>
+            </div>
+            <div id="Condition">Loading…</div>
+          </section>
+          <section>
+            <div class="row">
+              <h2>Vaccinations</h2>
+              <select id="vaccine-filter" aria-label="Filter vaccinations" disabled>
+                <option value="">All records</option><option value="completed">Completed</option>
+                <option value="upcoming">Upcoming</option><option value="not-done">Not given</option>
+              </select>
+            </div>
+            <div id="Immunization">Loading…</div>
+          </section>
+        </div>
+        <div class="stack">
+          <section>
+            <div class="row">
+              <h2>Visit history</h2>
+              <select id="visit-filter" aria-label="Filter visit history" disabled>
+                <option value="">All visits</option><option>Hospital admission</option>
+                <option>Emergency department</option><option>Urgent or immediate care</option>
+              </select>
+            </div>
+            <div id="Encounter">Loading…</div>
+          </section>
+          <section>
+            <h2>Allergy details</h2>
+            <div id="AllergyIntolerance">Loading…</div>
+          </section>
+        </div>
       </div>
       <section id="sharing" class="page" hidden>
         <h2>Share my health record</h2>
-        <p>Anyone with the link or QR code can read your summary, even after you sign out.</p>
-        <details>
-          <summary>What’s included?</summary>
-          <p>Your patient details, conditions, allergies, all medication orders, immunizations and latest matching results. Records can include details beyond this screen.</p>
-          <p>Visits, reported medication use, older results and your symptom log aren’t included.</p>
-        </details>
+        <p>Every summary includes your name and birth date.</p>
+        <fieldset id="choices" disabled>
+          <legend>What would you like to share?</legend>
+          <label><input id="select-all" type="checkbox" autocomplete="off">Select all available sections</label>
+          <div id="options"></div>
+        </fieldset>
+        <p id="journal-scope" hidden></p>
+        <p>Anyone with the link or QR code can read your selection, even after you sign out. Changing your selection won’t revoke an earlier link.</p>
         <label><input type="checkbox" id="confirm" disabled> I agree to upload my encrypted summary to the public demo service.</label>
         <button id="share" disabled>Create health link</button>
         <p id="share-status" role="status">Waiting for records…</p>
@@ -331,6 +380,7 @@
       </section>
     </div>
   </main>
+  <article id="paper" aria-label="Visit summary"></article>
   <script>
     const missing = "Not recorded";
     const codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
@@ -583,6 +633,7 @@
       location.replace("./");
     });
     const summary = {};
+    const medicationNames = new Map();
     // Verify each record belongs to the selected patient before displaying or sharing it.
     function belongsTo(item, id) {
       const ref = (item.subject || item.patient)?.reference;
@@ -657,21 +708,23 @@
       const contained = item.contained?.find(c => c.resourceType === "Medication" && "#" + c.id === ref?.reference);
       const name = codeText(item.medicationCodeableConcept) || ref?.display || codeText(contained?.code) || included.get(ref?.reference);
       const row = recordRow(name || "Medication name unavailable", item.status || "unknown");
+      const dates = element("div", null, "med-dates");
+      row.append(dates);
       const label = order ? "Ordered" : "Reported use";
       const date = displayDate(order ? item.authoredOn : item.effectiveDateTime);
-      detailLine(row, "", date ? label + " · " + date : order ? "Prescription order" : label);
-      detailLine(row, "Start ·", displayDate(use?.start));
-      detailLine(row, "Stop ·", displayDate(use?.end));
+      detailLine(dates, "", date ? label + " · " + date : order ? "Prescription order" : label);
+      detailLine(dates, "Start ·", displayDate(use?.start));
+      detailLine(dates, "Stop ·", displayDate(use?.end));
       for (const period of periods) {
-        detailLine(row, "Planned start ·", displayDate(period.start));
-        detailLine(row, "Planned end ·", displayDate(period.end));
+        detailLine(dates, "Planned start ·", displayDate(period.start));
+        detailLine(dates, "Planned end ·", displayDate(period.end));
       }
       const instructions = doses.map(d => d.text).filter(Boolean);
       const reason = codeText(item.reasonCode?.[0]) || item.reasonReference?.[0]?.display;
       const prescriber = item.requester?.display;
       if (instructions.length || reason || prescriber) {
         const details = element("details");
-        details.append(element("summary", "Medication details"));
+        details.append(element("summary", "Details"));
         detailLine(details, "Directions ·", instructions.join(" · "));
         detailLine(details, "Reason ·", reason);
         detailLine(details, "Ordered by ·", prescriber);
@@ -683,14 +736,15 @@
 
     // Combine available medication sources. Keep active first and sort each group by date.
     async function loadMedications(client) {
-      const included = new Map();
+      const included = medicationNames;
       const [orders, statements] = await Promise.allSettled([
         readRecords(client, "MedicationRequest", included), readRecords(client, "MedicationStatement", included)
       ]);
       const errors = [];
       if (orders.status === "fulfilled") summary.MedicationRequest = orders.value;
       else errors.push("Prescription orders unavailable.");
-      if (statements.status !== "fulfilled") errors.push("Reported use unavailable.");
+      if (statements.status === "fulfilled") summary.MedicationStatement = statements.value;
+      else errors.push("Reported use unavailable.");
       const meds = [...(orders.value || []), ...(statements.value || [])].map(item => medication(item, included));
       offerMedications(meds);
       meds.sort((a, b) => Number(b.active) - Number(a.active) || timestamp(b.date) - timestamp(a.date));
@@ -728,88 +782,304 @@
         item.status !== "entered-in-error" && !item.verificationStatus?.coding?.some(c => c.code === "entered-in-error"));
     }
 
-    // Display history five at a time. Visits are for viewing only and never added to the IPS.
+    // Summarize recorded allergies in the patient banner. Keep inactive and uncertain labels visible.
+    function showAllergies(records) {
+      const names = records.map(item => {
+        const name = codeText(item.code) || codeText(item.reaction?.[0]?.substance) || "Unspecified allergy";
+        const status = codeText(item.clinicalStatus);
+        const verification = codeText(item.verificationStatus);
+        const flags = [status?.toLowerCase() !== "active" && status,
+          verification?.toLowerCase() !== "confirmed" && verification].filter(Boolean);
+        return flags.length ? name + " (" + flags.join(", ") + ")" : name;
+      });
+      field("allergy-names").textContent = names.length ? [...new Set(names)].join(" · ") : "No records returned";
+    }
+
+    // Filter using the condition's clinical status, never its age or chart date.
+    function showConditions(records) {
+      const filter = field("condition-filter");
+      filter.disabled = !records.length;
+      filter.onchange = () => {
+        const matches = records.filter(item => {
+          const status = item.clinicalStatus?.coding?.[0]?.code || codeText(item.clinicalStatus).toLowerCase();
+          const group = ["active", "relapse", "recurrence"].includes(status) ? "active"
+            : status === "resolved" ? "resolved" : "other";
+          return !filter.value || group === filter.value;
+        });
+        if (matches.length) pageRows(field("Condition"), matches.map(historyRow), "conditions");
+        else field("Condition").textContent = records.length ? "No matches for this filter." : "No records found.";
+      };
+      filter.onchange();
+    }
+
+    // Only a dated vaccine recommendation can be upcoming. Never infer the next dose from a previous one.
+    function futureDoses(records) {
+      const upcoming = [];
+      for (const resource of records) {
+        for (const rec of resource.recommendation || []) {
+          if (!rec.forecastStatus?.coding?.some(c => c.code === "due")) continue;
+          const due = rec.dateCriterion?.find(d => d.code?.coding?.some(c =>
+            c.system === "http://loinc.org" && c.code === "30980-7"))?.value;
+          if (!due || due.slice(0, 10) < field("day").max) continue;
+          const vaccine = rec.vaccineCode?.map(codeText).filter(Boolean).join(" or ") || codeText(rec.targetDisease);
+          upcoming.push({ vaccine: vaccine || "Vaccination", due });
+        }
+      }
+      return upcoming.sort((a, b) => timestamp(a.due) - timestamp(b.due));
+    }
+
+    // Load the vaccination history and optional forecasts independently. Forecasts are not administered doses.
+    async function loadVaccinations(client) {
+      const [history, forecast] = await Promise.allSettled([
+        readRecords(client, "Immunization"), readRecords(client, "ImmunizationRecommendation")
+      ]);
+      const records = history.value || [];
+      records.sort((a, b) => timestamp(historyDate(b)) - timestamp(historyDate(a)));
+      if (history.status === "fulfilled") summary.Immunization = records;
+      const upcoming = futureDoses(forecast.value || []);
+      const filter = field("vaccine-filter");
+      const box = field("Immunization");
+      filter.disabled = false;
+      filter.onchange = () => {
+        const rows = [];
+        const notes = [];
+        if (!filter.value || filter.value === "upcoming") {
+          for (const dose of upcoming) {
+            const row = recordRow(dose.vaccine, "Upcoming");
+            detailLine(row, "Recommended ·", displayDate(dose.due));
+            rows.push(row);
+          }
+          if (forecast.status === "rejected") notes.push("Upcoming dates unavailable.");
+        }
+        if (filter.value !== "upcoming") {
+          if (history.status === "rejected") notes.push("Vaccination history unavailable.");
+          for (const item of records) if (!filter.value || item.status === filter.value) rows.push(historyRow(item));
+        }
+        if (rows.length) pageRows(box, rows, "records");
+        else box.textContent = notes.length ? "" : filter.value === "upcoming"
+          ? "No upcoming dates recorded." : "No matching vaccinations.";
+        if (notes.length) box.prepend(element("p", notes.join(" ")));
+      };
+      filter.onchange();
+    }
+
+    // Load one section of this patient's history and keep the source data independent of display filters.
     async function loadHistory(client, type) {
       const box = field(type);
       try {
         const records = await readRecords(client, type);
         records.sort((a, b) => timestamp(historyDate(b)) - timestamp(historyDate(a)));
-        if (type === "Encounter") return showVisits(records);
-        if (records.length) pageRows(box, records.map(historyRow), "records");
-        else box.textContent = "No records found.";
         summary[type] = records;
+        if (type === "Encounter") return showVisits(records);
+        if (type === "Condition") return showConditions(records);
+        showAllergies(records);
+        if (records.length) pageRows(box, records.map(historyRow), "records");
+        else box.textContent = "No records returned.";
       } catch {
+        delete summary[type];
+        if (type === "AllergyIntolerance") field("allergy-names").textContent = "Unavailable";
         box.textContent = "Unable to load these records. Please try again later.";
       }
     }
 
-    // Load each section independently. Only the original IPS sources are required for sharing.
+    // A failed search disables only its own sharing option, so other sections can still be used.
     async function prepareSummary(client) {
       field("history").hidden = false;
-      loadHistory(client, "Encounter");
-      await Promise.allSettled([loadResults(client), loadMedications(client),
-        loadHistory(client, "Condition"), loadHistory(client, "AllergyIntolerance"), loadHistory(client, "Immunization")]);
+      await Promise.allSettled([loadResults(client), loadMedications(client), loadVaccinations(client),
+        ...["Encounter", "Condition", "AllergyIntolerance"].map(type => loadHistory(client, type))]);
       if (!summary.Observation) field("message").textContent = "We couldn’t load your results. Please try again later.";
-      if (!["patient", "Observation", "Condition", "AllergyIntolerance", "MedicationRequest", "Immunization"].every(key => summary[key])) {
-        field("share-status").textContent = "Some records couldn’t load. Sharing is unavailable.";
-      } else if (new URL(client.state.serverUrl).origin === "https://launch.smarthealthit.org") {
-        field("confirm").disabled = false;
-        field("share-status").textContent = "";
-      } else {
-        field("share-status").textContent = "Sharing is available only in the SMART Health IT sandbox.";
-      }
+      if (new URL(client.state.serverUrl).origin === "https://launch.smarthealthit.org") {
+        sharingReady = true;
+        configureSharing();
+      } else field("share-status").textContent = "Sharing is available only in the SMART Health IT sandbox.";
     }
 
-    // Enable sharing only after the user agrees to the encrypted upload.
-    field("confirm").onchange = function () {
-      field("share").disabled = !this.checked;
+    // Each checkbox controls the actual sections in the document, including after a new link is requested.
+    const sections = [
+      ["Journal", "Between visits", "Patient-reported symptoms, flares, triggers and care"],
+      ["Observation", "Recent results", "Latest measurements"],
+      ["AllergyIntolerance", "Allergies", "Recorded allergies and statuses"],
+      ["Condition", "Medical conditions", "All statuses and recorded dates"],
+      ["Medications", "Medications", "Orders and reported use, all statuses"],
+      ["Immunization", "Vaccinations", "History only, no forecasts"],
+      ["Encounter", "Visits", "Dates, visit types and statuses"]
+    ];
+    let sharingReady = false, uploading = false, shareFailure;
+    const allChoice = field("select-all");
+
+    // Rebuild available choices when the patient changes the visit interval or adds an entry.
+    function configureSharing() {
+      const options = field("options");
+      options.replaceChildren();
+      for (const [key, title, description] of sections) {
+        const input = element("input");
+        input.type = "checkbox";
+        input.autocomplete = "off";
+        input.value = key;
+        let items = summary[key];
+        let note = description;
+        if (key === "Medications") {
+          items = [...(summary.MedicationRequest || []), ...(summary.MedicationStatement || [])];
+          if (!summary.MedicationRequest || !summary.MedicationStatement) note = "Only available medication records";
+          if (!summary.MedicationRequest && !summary.MedicationStatement) items = null;
+        }
+        if (key === "Journal") {
+          items = visitEntries;
+          note = field("interval").textContent.split(" · ")[0] + " · " + description;
+        }
+        input.disabled = !items?.length;
+        const label = element("label");
+        const caption = element("span", title);
+        caption.append(element("small", !items ? "Unavailable" : !items.length ? "No entries" : note));
+        label.append(input, caption);
+        options.append(label);
+      }
+      field("choices").disabled = uploading;
+      updateSelection();
+    }
+
+    // Read only enabled sections with an explicit check mark.
+    function selectedKeys() {
+      return new Set([...field("options").querySelectorAll("input:checked")].filter(i => !i.disabled).map(i => i.value));
+    }
+
+    // Clear old output and ask for fresh consent whenever the scope changes.
+    function updateSelection() {
+      const selected = selectedKeys();
+      const available = [...field("options").querySelectorAll("input")].filter(i => !i.disabled).length;
+      allChoice.disabled = !available;
+      allChoice.checked = !!available && selected.size === available;
+      allChoice.indeterminate = !!selected.size && !allChoice.checked;
+      field("share-link").value = "";
+      field("qr").replaceChildren();
+      field("share-link").hidden = field("qr").hidden = true;
+      field("confirm").checked = false;
+      field("confirm").disabled = uploading || !selected.size;
+      field("share").disabled = true;
+      field("share-status").textContent = !available ? "No sections available." : !selected.size
+        ? "Choose at least one section." : "";
+      field("journal-scope").hidden = !selected.has("Journal");
+      field("journal-scope").textContent = selected.has("Medications")
+        ? "Your symptom entries include medication names." : "Medication names are omitted from symptom entries.";
+    }
+
+    field("choices").onchange = event => {
+      if (event.target === allChoice) {
+        for (const input of field("options").querySelectorAll("input")) input.checked = !input.disabled && allChoice.checked;
+      }
+      updateSelection();
+    };
+    field("confirm").onchange = () => {
+      field("share").disabled = !field("confirm").checked || !selectedKeys().size;
     };
 
-    // Encrypt and upload only on demand. Keep access links out of error messages.
-    let shareFailure;
+    // Freeze selections and the visit period until the encrypted upload has finished.
     field("share").onclick = async function () {
-      this.disabled = field("confirm").disabled = true;
+      const selected = selectedKeys();
+      if (!sharingReady || uploading || !selected.size || !field("confirm").checked) return;
+      uploading = true;
+      const locked = ["choices", "since", "through", "all-days", "confirm", "share", "add-entry"];
+      for (const id of locked) field(id).disabled = true;
       try {
-        await createHealthLink(summary);
+        await createHealthLink(selected);
       } catch {
         field("share-status").textContent = field("share-link").value
           ? "The QR code failed. Copy the link below." : shareFailure;
-        if (!field("share-link").value) this.disabled = field("confirm").disabled = false;
+      } finally {
+        uploading = false;
+        for (const id of locked) field(id).disabled = false;
+        field("confirm").checked = false;
+        field("share").disabled = true;
       }
     };
 
-    // Build a demo IPS document with the patient first after the Composition and unique internal references.
-    function ipsBundle(data) {
+    // Copy only the fields needed for each selected resource. Omit notes, unrelated references and source narratives.
+    function sharedRecord(item, patientURL) {
+      const keys = {
+        AllergyIntolerance: "clinicalStatus verificationStatus code criticality recordedDate onsetDateTime",
+        Condition: "clinicalStatus verificationStatus code onsetDateTime onsetPeriod recordedDate abatementDateTime",
+        MedicationRequest: "status intent authoredOn medicationCodeableConcept",
+        MedicationStatement: "status effectivePeriod effectiveDateTime medicationCodeableConcept",
+        Immunization: "status vaccineCode occurrenceDateTime occurrenceString",
+        Encounter: "status class type period",
+        Observation: "status code effectiveDateTime effectiveInstant effectivePeriod issued valueQuantity dataAbsentReason"
+      };
+      const type = item.resourceType;
+      const resource = { resourceType: type };
+      resource[item.patient ? "patient" : "subject"] = { reference: patientURL };
+      for (const key of keys[type].split(" ")) {
+        if (item[key] != null) resource[key] = item[key];
+      }
+      if (type === "Observation" && item.component?.length) {
+        resource.component = item.component.map(({ code, valueQuantity, dataAbsentReason }) => ({ code, valueQuantity, dataAbsentReason }));
+      }
+      if (type === "AllergyIntolerance" && !resource.code && item.reaction?.[0]?.substance) {
+        resource.code = item.reaction[0].substance;
+      }
+      if (type === "MedicationRequest" || type === "MedicationStatement") {
+        if (!resource.medicationCodeableConcept) {
+          resource.medicationCodeableConcept = { text: medication(item, medicationNames).name || "Medication name unavailable" };
+        }
+        const doses = item.dosageInstruction?.filter(d => d.timing?.repeat?.boundsPeriod);
+        if (doses?.length) resource.dosageInstruction = doses.map(d => ({ timing: { repeat: { boundsPeriod: d.timing.repeat.boundsPeriod } } }));
+      }
+      // Remove nested FHIR extensions and display markup from the selected fields as well.
+      return JSON.parse(JSON.stringify(resource, (key, value) =>
+        ["extension", "modifierExtension", "id", "identifier"].includes(key) ? undefined : value));
+    }
+
+    // Write a human-readable FHIR narrative for the same period as the printable review.
+    function journalSection(withMedication) {
+      const div = element("div");
+      div.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+      div.append(element("p", field("interval").textContent), element("p", visitTotals()));
+      const list = element("ul");
+      for (const entry of [...visitEntries].reverse()) {
+        const [date, symptom, score, flare, context] = visitRow(entry, withMedication);
+        list.append(element("li", [date, symptom, score, "Flare · " + flare, context].join(" · ")));
+      }
+      div.append(list);
+      return { title: "Between visits · Patient report", text: { status: "additional", div: div.outerHTML } };
+    }
+
+    // Build a selective FHIR document. Unchecked categories have neither entries nor empty placeholder sections.
+    function ipsBundle(selected) {
       const now = new Date().toISOString();
+      const full = ["AllergyIntolerance", "Condition", "Medications", "Immunization", "Observation"].every(k => selected.has(k));
       const patientURL = "urn:uuid:" + crypto.randomUUID();
       const composition = {
         resourceType: "Composition", id: crypto.randomUUID(), status: "final",
         type: loinc("60591-5", "Patient summary Document"),
         subject: { reference: patientURL }, date: now, author: [{ display: "FlareSync demo" }],
-        title: "International Patient Summary", section: []
+        title: full ? "International Patient Summary (demo)" : "FlareSync selected patient summary", section: []
       };
+      const patient = { resourceType: "Patient", name: [{ text: patientName(summary.patient) || missing }],
+        birthDate: summary.patient.birthDate };
       const entries = [
         { fullUrl: "urn:uuid:" + composition.id, resource: composition },
-        { fullUrl: patientURL, resource: data.patient }
+        { fullUrl: patientURL, resource: patient }
       ];
-      for (const [type, code, title] of [
+      if (selected.has("Journal")) composition.section.push(journalSection(selected.has("Medications")));
+      for (const [key, code, title, types] of [
         ["AllergyIntolerance", "48765-2", "Allergies and intolerances"],
-        ["MedicationRequest", "10160-0", "Medication orders"],
-        ["Condition", "11450-4", "Problems"],
-        ["Immunization", "11369-6", "Immunizations"],
-        ["Observation", "30954-2", "Selected recent observations"]
+        ["Medications", "10160-0", "Medications", ["MedicationRequest", "MedicationStatement"]],
+        ["Condition", "11450-4", "Medical conditions"],
+        ["Immunization", "11369-6", "Vaccinations"],
+        ["Observation", "30954-2", "Recent results"],
+        ["Encounter", "46240-8", "Visits"]
       ]) {
-        const section = { title, code: loinc(code, title) };
-        if (!data[type].length) section.emptyReason = { text: "No matching records returned" };
-        for (const original of data[type]) {
-          const resource = structuredClone(original);
-          resource[resource.subject ? "subject" : "patient"] = { reference: patientURL };
-          const fullUrl = "urn:uuid:" + crypto.randomUUID();
-          entries.push({ fullUrl, resource });
-          (section.entry ||= []).push({ reference: fullUrl });
+        if (!selected.has(key)) continue;
+        const section = { title, code: loinc(code, title), entry: [] };
+        for (const type of types || [key]) {
+          for (const original of summary[type] || []) {
+            const fullUrl = "urn:uuid:" + crypto.randomUUID();
+            entries.push({ fullUrl, resource: sharedRecord(original, patientURL) });
+            section.entry.push({ reference: fullUrl });
+          }
         }
-        composition.section.push(section);
+        if (section.entry.length) composition.section.push(section);
       }
+      if (!composition.section.length) throw new Error("No sections selected");
       return { resourceType: "Bundle", type: "document", timestamp: now,
         identifier: { system: "urn:ietf:rfc:3986", value: "urn:uuid:" + crypto.randomUUID() }, entry: entries };
     }
@@ -861,7 +1131,7 @@
       var payload = {
         url: "https://api.vaxx.link/api/shl/" + shl.id,
         key: key,
-        label: "International Patient Summary"
+        label: bundle.entry[0].resource.title
       };
       var shlink = "shlink:/" + base64url(JSON.stringify(payload));
       var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
@@ -1037,34 +1307,55 @@
     function followUp() {
       field("trigger-wrap").hidden = !field("flare").checked;
       const taken = field("taken").value;
-      field("effect-wrap").hidden = field("effect").disabled = !taken;
       field("custom-wrap").hidden = field("custom-med").disabled = taken !== "manual";
     }
     field("flare").onchange = followUp;
-    field("taken").onchange = () => {
-      field("effect").value = "";
-      followUp();
-    };
+    field("taken").onchange = followUp;
 
     // Older saved entries have no extra fields. Validate any additional patient-reported details.
     function validDetails(entry) {
-      for (const key of ["trigger", "care", "effect"]) {
+      for (const key of ["trigger", "care"]) {
         if (entry[key] != null && !Array.from(field(key).options).some(option => option.value === entry[key])) return false;
       }
       return (!entry.trigger || entry.flare) && (entry.med == null ||
-        (typeof entry.med === "string" && entry.med.length <= 1024)) && !!entry.med === !!entry.effect;
+        (typeof entry.med === "string" && entry.med.length <= 1024));
     }
 
-    // Put each patient's reported changes beside the medication history, separate from orders.
-    function showResponses() {
-      const rows = reports.filter(report => report.med).reverse().map(report => {
-        const row = recordRow(report.med, report.effect);
-        detailLine(row, displayDate(report.day) + " ·", report.symptom + " · " + report.score + "/10");
-        return row;
-      });
-      if (rows.length) pageRows(field("responses"), rows, "responses");
-      else field("responses").textContent = "Log a symptom with a medication to track how you felt afterward.";
+    // Use the same selected dates, counts and entries for the visit handout and optional shared section.
+    let visitEntries = [];
+    function visitTotals() {
+      return field("dayCount").textContent + " flare days · Average flare severity " +
+        field("mean").textContent + " · " + visitEntries.length + " symptom entries";
     }
+
+    // Format a single journal row. The shared journal omits medication names unless separately selected.
+    function visitRow(r, withMedication) {
+      return [displayDate(r.day), r.symptom, r.score + "/10", r.flare ? "Yes" : "No",
+        [r.trigger && "Possible trigger · " + r.trigger, r.care, withMedication && r.med].filter(Boolean).join(" · ") || "—"];
+    }
+
+    // Build a compact print-only table from the current overview. Repeat the headings on longer handouts.
+    window.addEventListener("beforeprint", () => {
+      if (field("overview").hidden || !summary.patient) return;
+      const paper = field("paper");
+      paper.replaceChildren(element("h1", "Between visits"),
+        element("p", field("name").textContent + " · Born " + field("birth").textContent),
+        element("p", "Allergies · " + field("allergy-names").textContent),
+        element("p", field("interval").textContent), element("p", visitTotals()));
+      const table = element("table");
+      const head = table.createTHead().insertRow();
+      for (const label of ["Date", "Symptom", "Severity", "Flare", "Trigger, care or medication"]) {
+        head.append(element("th", label));
+      }
+      const body = table.createTBody();
+      for (const entry of [...visitEntries].reverse()) {
+        const row = body.insertRow();
+        for (const value of visitRow(entry, true)) row.insertCell().textContent = value;
+      }
+      paper.append(visitEntries.length ? table : element("p", "No entries in this period."));
+    });
+    window.addEventListener("afterprint", () => field("paper").replaceChildren());
+
 
     // Select a visit interval for the overview and printout. Keep the full journal for saving.
     function reviewPeriod() {
@@ -1076,6 +1367,8 @@
       field("interval").textContent = (from || to ? (displayDate(from) || "First entry") + " – " +
         (displayDate(to) || "Today") : "All dates") + " · Patient-reported symptoms";
       const selected = reports.filter(r => (!from || r.day >= from) && (!to || r.day <= to));
+      visitEntries = selected;
+      if (sharingReady) configureSharing();
       summarizeFlares(selected);
       drawMonths(selected);
       const highlights = field("highlights");
@@ -1157,7 +1450,7 @@
       const taken = field("taken").value;
       const med = taken === "manual" ? field("custom-med").value.trim() : taken.slice(7);
       reports.push({ trigger: field("flare").checked ? field("trigger").value : "",
-        care: field("care").value, med, effect: med ? field("effect").value : "", day: field("day").value, symptom: field("symptom").value,
+        care: field("care").value, med, day: field("day").value, symptom: field("symptom").value,
         score: field("score").valueAsNumber, flare: field("flare").checked });
       // Include the new entry even if a previous review used a narrower date range.
       field("since").value = field("through").value = "";
@@ -1167,7 +1460,7 @@
       field("score").oninput();
       showPage("overview");
       field("flare").checked = false;
-      for (const id of ["trigger", "care", "taken", "custom-med", "effect"]) field(id).value = "";
+      for (const id of ["trigger", "care", "taken", "custom-med"]) field(id).value = "";
       followUp();
     };
 
@@ -1175,7 +1468,6 @@
     function renderReports() {
       // Sort by calendar date so earlier entries appear first.
       reports.sort((a, b) => a.day.localeCompare(b.day));
-      showResponses();
       reviewPeriod();
       field("log-status").textContent = field("remember").checked
         ? "Saved in this browser" : "This session only";
@@ -1205,7 +1497,7 @@
         }
         detailLine(row, "Possible trigger ·", report.trigger);
         detailLine(row, "Care ·", report.care);
-        if (report.med) detailLine(row, "After " + report.med + " ·", report.effect);
+        if (report.med) detailLine(row, "Medication ·", report.med);
         const level = document.createElement("div");
         level.className = "level " + tone(report.score);
         level.setAttribute("aria-hidden", "true");
