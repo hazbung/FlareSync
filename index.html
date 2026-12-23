@@ -57,6 +57,7 @@
     #identity dl { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sm) var(--lg); }
     #identity div:first-child { flex:1 1 18rem; }
     dd { font-weight:var(--bold); }
+    #source-name { border:0; font-size:var(--small); }
     #name { font-size:var(--medium); }
     #views { display:grid; grid-template-columns:repeat(2,1fr); gap:var(--xs); padding:var(--xs); margin:var(--space) 0 var(--xl); background:var(--white); border:1px solid var(--border); border-radius:var(--card); }
     #views button { background:transparent; color:var(--plum); padding:var(--sm) var(--xs); flex-wrap:wrap; gap:var(--xs); }
@@ -134,7 +135,15 @@
     <section id="identity" aria-label="Patient details" hidden>
 
       <dl>
-        <div><dt class="sr-only">Patient name</dt><dd id="name"></dd><dd><small>Patient ID <span id="patient-id"></span></small></dd></div>
+        <div>
+          <dt class="sr-only">Patient name</dt>
+          <dd id="name"></dd>
+          <dd><small>Patient ID <span id="patient-id"></span></small></dd>
+          <dd><details id="source-name" hidden>
+            <summary>Full name in record</summary>
+            <span id="original-name"></span>
+          </details></dd>
+        </div>
         <div><dt>Gender</dt><dd id="gender"></dd></div>
         <div><dt>Birth date</dt><dd id="birth"></dd></div>
         <div><dt>Age</dt><dd id="age"></dd></div>
@@ -166,7 +175,6 @@
       </div>
       <section id="log" class="page" hidden>
         <h2>Log a symptom</h2>
-        <small>Demo only · Use fictional data.</small>
         <form id="journal">
           <label>Date <input type="date" id="day" required></label>
           <label>Symptom <select id="symptom">
@@ -215,7 +223,7 @@
           <p>Your patient details, health history and latest matching results, including details beyond what you see here.</p>
           <p>Your symptom log and flare summary aren’t shared.</p>
         </details>
-        <label><input type="checkbox" id="confirm" disabled> I agree to upload this encrypted test summary to a public demo service. It contains no real patient data.</label>
+        <label><input type="checkbox" id="confirm" disabled> I agree to upload my encrypted summary to the public demo service.</label>
         <button id="share" disabled>Create health link</button>
         <p id="share-status" role="status">Waiting for records…</p>
         <textarea id="share-link" aria-label="SMART Health Link" readonly hidden></textarea>
@@ -232,18 +240,42 @@
       return document.getElementById(id);
     }
 
-    // Read Patient.name locally. Prefer the official name, even when only family is present.
-    function formatName(patient) {
+    // Prefer an official Patient.name. Preserve formatted text or build the name with the supplied title.
+    function patientName(patient) {
       const names = Array.isArray(patient.name) ? patient.name : [];
-      let fallback = "";
+      let fallback;
       for (const name of names) {
         if (!name) continue;
-        const given = Array.isArray(name.given) ? name.given.join(" ") : "";
-        const label = name.text?.trim() || (given + " " + (name.family || "")).trim();
-        if (label && name.use === "official") return label;
-        if (!fallback) fallback = label;
+        const given = Array.isArray(name.given) ? name.given : [];
+        const family = name.family || "";
+        const prefix = Array.isArray(name.prefix) ? name.prefix : [];
+        const suffix = Array.isArray(name.suffix) ? name.suffix : [];
+        const text = typeof name.text === "string" ? name.text.trim() : "";
+        if (!text && !given.join(" ").trim() && !family.trim()) continue;
+        const full = text || [...prefix, ...given, family, ...suffix].filter(Boolean).join(" ");
+        const result = { full, given, family, prefix, suffix, text };
+        if (name.use === "official") return result;
+        fallback ||= result;
       }
-      return fallback || missing;
+      return fallback;
+    }
+
+    // For numbered SMART sample names only, show a readable first and last name with the source available.
+    // Never change the authorized ID, stored Patient, search parameters or shared summary.
+    function showName(patient, server) {
+      const name = patientName(patient);
+      field("name").textContent = name?.full || missing;
+      if (!name || name.text || !name.given.length || !server ||
+          new URL(server).origin !== "https://launch.smarthealthit.org") return;
+      const numbered = /^(\p{L}[\p{L}\p{M}'’-]*)\d{1,3}$/u;
+      for (const part of [...name.given, name.family]) {
+        if (!numbered.test(part)) return;
+      }
+      const first = name.given[0].replace(numbered, "$1");
+      const last = name.family.replace(numbered, "$1");
+      field("name").textContent = [...name.prefix, first, last, ...name.suffix].join(" ");
+      field("original-name").textContent = name.full;
+      field("source-name").hidden = false;
     }
 
     // Calculate completed years from Patient.birthDate. Partial dates leave age unknown.
@@ -373,7 +405,7 @@
         field("patient-id").textContent = patientId;
         restoreJournal(client.state.serverUrl, patientId);
         summary.patient = patient;
-        field("name").textContent = formatName(patient);
+        showName(patient, client.state.serverUrl);
         // Capitalize the FHIR gender code for display while keeping the original record intact.
         const gender = patient.gender;
         field("gender").textContent = gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : missing;
@@ -460,7 +492,7 @@
       }
     }
 
-    // Permit upload only after the user confirms these are synthetic test records.
+    // Enable sharing only after the user agrees to the encrypted upload.
     field("confirm").onchange = function () {
       field("share").disabled = !this.checked;
     };
