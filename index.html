@@ -57,7 +57,6 @@
     #identity dl { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sm) var(--lg); }
     #identity div:first-child { flex:1 1 18rem; }
     dd { font-weight:var(--bold); }
-    #source-name { border:0; font-size:var(--small); }
     #name { font-size:var(--medium); }
     #views { display:grid; grid-template-columns:repeat(2,1fr); gap:var(--xs); padding:var(--xs); margin:var(--space) 0 var(--xl); background:var(--white); border:1px solid var(--border); border-radius:var(--card); }
     #views button { background:transparent; color:var(--plum); padding:var(--sm) var(--xs); flex-wrap:wrap; gap:var(--xs); }
@@ -74,7 +73,7 @@
     #flare-summary { font-size:var(--small); }
     h3 svg { color:var(--plum); }
     #months,#entries { list-style:none; margin:var(--space) 0 0; padding:0; }
-    #months li,#entries li,#results div { padding-block:var(--md); border-top:1px solid var(--border); }
+    #months li,#entries li { padding-block:var(--md); border-top:1px solid var(--border); }
     #months b { display:block; }
     .track,.level { display:block; height:.8rem; margin-top:var(--sm); border-radius:var(--control); background:var(--lilac); overflow:hidden; }
     .track span,.level span { display:block; height:100%; border-radius:inherit; background:var(--plum); }
@@ -99,13 +98,34 @@
     output { float:right; }
     details { border-top:1px solid var(--border); }
     summary { padding-block:var(--md); color:var(--plum); }
-    #results { margin-top:var(--space); }
-    #results div { display:flex; justify-content:space-between; gap:var(--sm); }
-    #results dd { text-align:right; }
-    #results small { display:block; font-weight:var(--regular); }
+    #record { align-items:start; }
+    #record h2 { font-size:var(--medium); }
+    #record section > div:last-child { margin-top:var(--md); }
+
+    .series:not(details),.records > li { padding-block:var(--md); border-top:1px solid var(--border); }
+    .series summary { list-style:none; }
+    .series summary::-webkit-details-marker { display:none; }
+    .series summary small::after { content:" ⌄"; }
+    .series[open] summary small::after { content:" ⌃"; }
+    .series summary:hover small { text-decoration:underline; }
+    .series[open] { padding-bottom:var(--md); }
+    .series .records { padding:0 var(--md); background:var(--cream); border-radius:var(--control); }
+    .series .records li:first-child { border:0; }
+    .record-line,.pages { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:var(--xs) var(--sm); }
+    .record-line strong { flex:1 1 9rem; }
+    .series li strong { flex:0 1 auto; }
+    .records { padding:0; margin:0; list-style:none; }
+    .records small,.series small { display:block; margin-top:var(--xs); }
+    .records details { border:0; }
+    .records summary { padding-block:var(--sm); }
+    .pages { align-items:center; margin-top:var(--sm); }
+    .pages button { background:var(--lilac); color:var(--plum); padding:var(--sm) var(--md); }
+    .pages button:hover { background:var(--plum); color:var(--white); }
+    #Encounter li { padding-left:var(--space); border-left:3px solid var(--lavender); }
+    #Encounter li + li { margin-top:var(--sm); }
     #qr img,#qr canvas { max-width:100%; height:auto; margin:var(--lg) auto; }
     @media(min-width:42rem) {
-      #views { grid-template-columns:repeat(4,1fr); }
+      #views { grid-template-columns:repeat(5,minmax(0,1fr)); }
       #metrics { grid-template-columns:repeat(3,1fr); }
       #metrics div { display:grid; justify-content:stretch; padding:var(--lg); }
       #metrics dt { justify-content:space-between; font-size:var(--normal); }
@@ -114,6 +134,30 @@
     }
     @media(min-width:54rem) {
       .columns { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--lg); }
+    }
+    #review { margin-top:var(--space); border-bottom:1px solid var(--border); }
+    #review[open] { padding-bottom:var(--space); }
+    #review label { margin:0; flex:1 1 10rem; min-width:0; }
+    #review .row { align-items:flex-end; margin-bottom:var(--sm); }
+    #all-days { margin-bottom:var(--xs); background:var(--lilac); color:var(--plum); }
+    #interval,#highlights { font-size:var(--small); }
+    #highlights { border-left:4px solid var(--lavender); padding-left:var(--md); }
+    #highlights small,#entries small:not(:first-of-type) { display:block; margin-top:var(--xs); }
+    #treatment h2 { font-size:var(--medium); }
+    #treatment { align-items:start; }
+    #treatment select { width:auto; padding:var(--sm); }
+    #treatment section > div:last-child { margin-top:var(--md); }
+    #visit-filter { width:auto; }
+    @media(max-width:41.99rem) {
+      #views button:last-child { grid-column:1/-1; }
+    }
+    @media print {
+      body:has(#overview:not([hidden])) { background:var(--white); }
+      body:has(#overview:not([hidden])) :is(header,#views,#review,button,#log-status,h1,.level,.track) { display:none; }
+      #overview .columns { display:block; }
+      #overview section,#overview li { break-inside:auto; box-shadow:none; }
+      #overview #entries li,#overview #months li { break-inside:avoid; }
+      #metrics { grid-template-columns:repeat(3,1fr); }
     }
   </style>
 </head>
@@ -139,10 +183,6 @@
           <dt class="sr-only">Patient name</dt>
           <dd id="name"></dd>
           <dd><small>Patient ID <span id="patient-id"></span></small></dd>
-          <dd><details id="source-name" hidden>
-            <summary>Full name in record</summary>
-            <span id="original-name"></span>
-          </details></dd>
         </div>
         <div><dt>Gender</dt><dd id="gender"></dd></div>
         <div><dt>Birth date</dt><dd id="birth"></dd></div>
@@ -153,17 +193,30 @@
       <nav id="views" aria-label="My record">
         <button data-page="overview" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Overview</button>
         <button data-page="log"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Symptom log</button>
+        <button data-page="treatment"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12L12 4a5.66 5.66 0 018 8l-8 8a5.66 5.66 0 01-8-8ZM8 8l8 8"/></svg>Medications</button>
         <button data-page="record"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v15H3zM8 6V3h8v3M12 10v7M8.5 13.5h7"/></svg>Health record</button>
         <button data-page="sharing"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3M7 8l5-5 5 5M4 13v8h16v-8"/></svg>Share</button>
       </nav>
       <div id="overview" class="page">
         <div class="row"><h2>My flare summary</h2><button data-page="log"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>Log symptom</button></div>
+        <details id="review">
+          <summary>Between visits</summary>
+          <div class="row">
+            <label>From <input id="since" type="date"></label>
+            <label>Through <input id="through" type="date"></label>
+            <button id="all-days">All dates</button>
+          </div>
+          <p id="range-error" role="alert"></p>
+          <button id="print-review">Print visit summary</button>
+        </details>
+        <p id="interval" role="status">All dates · Patient-reported symptoms</p>
         <dl id="metrics" aria-live="polite">
           <div><dt><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M8 15h2"/></svg>Flare days</dt><dd id="dayCount">—</dd></div>
           <div><dt id="severityIcon"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Avg. flare severity</dt><dd id="mean">—</dd></div>
           <div><dt><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v15H4zM8 9h8M8 13h8M8 17h4"/></svg>Symptom entries</dt><dd id="reportCount">0</dd></div>
         </dl>
         <p id="flare-summary" role="status">Add your first symptom to see your summary.</p>
+        <div id="highlights" hidden></div>
         <div class="columns">
           <section><h3><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M12 20V4M20 20v-6"/></svg>Flare days by month</h3>
             <p id="placeholder">Your chart will appear after your first entry.</p>
@@ -185,6 +238,36 @@
             <input id="score" aria-label="Symptom severity from 0 to 10" type="range" min="0" max="10" value="5"></label>
           <div class="row"><small>0 · None</small><small>10 · Worst</small></div>
           <label><input id="flare" type="checkbox"> I consider this a flare</label>
+          <label id="trigger-wrap" hidden>Possible trigger
+            <select id="trigger">
+              <option value="">Select if known</option><option>Unknown</option><option>Stress</option>
+              <option>Poor sleep</option><option>Illness or infection</option><option>Physical exertion</option>
+              <option>Sun exposure</option><option>Medication change</option><option>Other</option>
+            </select>
+          </label>
+          <label>Care for this symptom (optional)
+            <select id="care">
+              <option value="">Select if applicable</option>
+              <option>Urgent or immediate care</option><option>Emergency department</option>
+              <option>Hospital admission</option><option>Emergency department and hospital admission</option>
+              <option>Office or virtual visit</option>
+            </select>
+          </label>
+          <label>Medication taken for this symptom (optional)
+            <select id="taken">
+              <option value="">Select if applicable</option>
+              <option value="manual">Enter a medication name</option>
+            </select>
+          </label>
+          <label id="custom-wrap" hidden>Medication name
+            <input id="custom-med" type="text" maxlength="180" autocomplete="off" disabled required pattern=".*\S.*">
+          </label>
+          <label id="effect-wrap" hidden>How did the symptom change after taking it?
+            <select id="effect" disabled required>
+              <option value="">Select a response</option><option>Much better</option><option>A little better</option>
+              <option>No change</option><option>Worse</option><option>Not sure yet</option>
+            </select>
+          </label>
           <div id="local-choice" hidden>
             <label><input type="checkbox" id="remember" autocomplete="off" aria-describedby="journal-note"> Save entries in this browser</label>
             <p id="journal-note" role="status">Leave off on shared devices. Entries clear on refresh or sign-out.</p>
@@ -193,35 +276,52 @@
         </form>
 
       </section>
+      <div id="treatment" class="page columns" hidden>
+        <section>
+          <div class="row">
+            <h2>Medications</h2>
+            <select id="med-filter" aria-label="Filter medications by status" disabled>
+              <option value="active">Active only</option>
+              <option value="all">All statuses</option>
+              <option value="other">Other statuses</option>
+            </select>
+          </div>
+          <p id="med-status" role="status">Loading medications…</p>
+          <div id="medications"></div>
+        </section>
+        <section>
+          <div class="row"><h2>How I felt after taking medication</h2><button data-page="log">Log symptom</button></div>
+          <p>Patient-reported changes · All dates</p>
+          <div id="responses">Log a symptom with a medication to track how you felt afterward.</div>
+        </section>
+      </div>
       <div id="record" class="page columns" hidden>
         <section id="recent" hidden>
-      <h2>Recent results</h2>
-      <p role="status" id="message">Loading results…</p>
-      <dl id="results" hidden>
-        <div><dt>Height</dt><dd id="height"></dd></div>
-        <div><dt>Blood pressure</dt><dd id="pressure"></dd></div>
-        <div><dt>HDL</dt><dd id="hdl"></dd></div>
-        <div><dt>LDL</dt><dd id="ldl"></dd></div>
-      </dl>
-    </section>
-
+          <h2>Result history</h2>
+          <p role="status" id="message">Loading results…</p>
+          <div id="results"></div>
+        </section>
         <section>
-        <h2>Health history</h2>
-        <p>Medication orders may include past prescriptions.</p>
-        <details><summary>Conditions</summary><div id="Condition">Loading…</div></details>
-        <details><summary>Allergies</summary><div id="AllergyIntolerance">Loading…</div></details>
-        <details><summary>Medication orders</summary><div id="MedicationRequest">Loading…</div></details>
-        <details><summary>Immunizations</summary><div id="Immunization">Loading…</div></details>
-      </section>
-
+          <div class="row">
+            <h2>Visit history</h2>
+            <select id="visit-filter" aria-label="Filter visit history" disabled>
+              <option value="">All visits</option><option>Hospital admission</option>
+              <option>Emergency department</option><option>Urgent or immediate care</option>
+            </select>
+          </div>
+          <div id="Encounter">Loading…</div>
+        </section>
+        <section><h2>Medical conditions</h2><div id="Condition">Loading…</div></section>
+        <section><h2>Allergies</h2><div id="AllergyIntolerance">Loading…</div></section>
+        <section><h2>Immunizations</h2><div id="Immunization">Loading…</div></section>
       </div>
       <section id="sharing" class="page" hidden>
         <h2>Share my health record</h2>
         <p>Anyone with the link or QR code can read your summary, even after you sign out.</p>
         <details>
           <summary>What’s included?</summary>
-          <p>Your patient details, health history and latest matching results, including details beyond what you see here.</p>
-          <p>Your symptom log and flare summary aren’t shared.</p>
+          <p>Your patient details, conditions, allergies, all medication orders, immunizations and latest matching results. Records can include details beyond this screen.</p>
+          <p>Visits, reported medication use, older results and your symptom log aren’t included.</p>
         </details>
         <label><input type="checkbox" id="confirm" disabled> I agree to upload my encrypted summary to the public demo service.</label>
         <button id="share" disabled>Create health link</button>
@@ -253,29 +353,10 @@
         const text = typeof name.text === "string" ? name.text.trim() : "";
         if (!text && !given.join(" ").trim() && !family.trim()) continue;
         const full = text || [...prefix, ...given, family, ...suffix].filter(Boolean).join(" ");
-        const result = { full, given, family, prefix, suffix, text };
-        if (name.use === "official") return result;
-        fallback ||= result;
+        if (name.use === "official") return full;
+        fallback ||= full;
       }
       return fallback;
-    }
-
-    // For numbered SMART sample names only, show a readable first and last name with the source available.
-    // Never change the authorized ID, stored Patient, search parameters or shared summary.
-    function showName(patient, server) {
-      const name = patientName(patient);
-      field("name").textContent = name?.full || missing;
-      if (!name || name.text || !name.given.length || !server ||
-          new URL(server).origin !== "https://launch.smarthealthit.org") return;
-      const numbered = /^(\p{L}[\p{L}\p{M}'’-]*)\d{1,3}$/u;
-      for (const part of [...name.given, name.family]) {
-        if (!numbered.test(part)) return;
-      }
-      const first = name.given[0].replace(numbered, "$1");
-      const last = name.family.replace(numbered, "$1");
-      field("name").textContent = [...name.prefix, first, last, ...name.suffix].join(" ");
-      field("original-name").textContent = name.full;
-      field("source-name").hidden = false;
     }
 
     // Calculate completed years from Patient.birthDate. Partial dates leave age unknown.
@@ -309,7 +390,7 @@
 
     // Use the measurement time first and the release time if needed for sorting and display.
     function measured(item) {
-      return item?.effectiveDateTime || item?.issued || "";
+      return item?.effectiveDateTime || item?.effectiveInstant || item?.effectivePeriod?.start || item?.issued || "";
     }
 
     // Read valueQuantity.unit, falling back to the coded unit when display text is absent.
@@ -318,73 +399,145 @@
       return label === "mm[Hg]" ? "mmHg" : label;
     }
 
-    // Show the quantity and date together, keeping zero values and marking missing numbers.
-    function showRow(id, item, quantity = item?.valueQuantity) {
-      const row = field(id);
-      const value = typeof quantity?.value === "number" && Math.abs(quantity.value) >= 1
-        ? Number(quantity.value.toFixed(1)) : quantity?.value;
-      row.textContent = quantity?.value == null ? missing :
-        ((quantity.comparator || "") + value + " " + unit(quantity)).trim();
-      const date = displayDate(measured(item));
-      if (date) {
-        const label = document.createElement("small");
-        label.textContent = date;
-        row.append(label);
-      }
+    // Build patient-facing elements using text only, including for names supplied by the server.
+    function element(tag, text, style) {
+      const node = document.createElement(tag);
+      if (text != null) node.textContent = text;
+      if (style) node.className = style;
+      return node;
     }
 
-    // Read both panel components or the separate readings. Only show a ratio for one measurement.
-    function showPressure(latest) {
-      const panel = latest["85354-9"];
-      let high = latest["8480-6"];
-      let low = latest["8462-4"];
-      if (panel) {
-        high = low = null;
-        for (const part of panel.component || []) {
-          if (matches(part, "8480-6")) high = part;
-          if (matches(part, "8462-4")) low = part;
+    // Show the first five items. Add five at a time, then let the reader collapse the list.
+    function pageRows(box, rows, label) {
+      box.replaceChildren();
+      const list = element("ul", null, "records");
+      const more = element("button", "See more");
+      const less = element("button", "Show less");
+      const count = element("small");
+      count.setAttribute("role", "status");
+      const controls = element("div", null, "pages");
+      controls.append(count, more, less);
+      let shown = 0;
+      // Keep the displayed count and the two controls in sync with the visible rows.
+      function update(limit) {
+        shown = Math.min(limit, rows.length);
+        list.replaceChildren(...rows.slice(0, shown));
+        count.textContent = shown + " of " + rows.length + " " + label;
+        more.hidden = shown === rows.length;
+        less.hidden = shown <= 5;
+      }
+      more.onclick = () => { update(shown + 5); if (more.hidden) less.focus(); };
+      less.onclick = () => { update(5); more.focus(); };
+      update(5);
+      box.append(list);
+      if (rows.length > 5) box.append(controls);
+    }
+
+    // Format a measured quantity, preserving a zero, comparator and the unit from FHIR.
+    function quantityText(q) {
+      if (q?.value == null) return missing;
+      const value = Math.abs(q.value) >= 1 ? Number(q.value.toFixed(1)) : q.value;
+      return ((q.comparator || "") + value + " " + unit(q)).trim();
+    }
+
+    // Group BP panel components, or pair unique separate readings only at the same timestamp.
+    function pressures(groups) {
+      const readings = [];
+      // Keep a pressure ratio only if its two components have compatible units.
+      function pair(date, high, low) {
+        const a = high?.valueQuantity, b = low?.valueQuantity;
+        if (a?.value == null || b?.value == null || (unit(a) && unit(b) && unit(a) !== unit(b))) return;
+        readings.push({ date, value: (a.value + "/" + b.value + " " + (unit(a) || unit(b))).trim() });
+      }
+      for (const panel of groups["85354-9"]) {
+        pair(measured(panel), panel.component?.find(c => matches(c, "8480-6")),
+          panel.component?.find(c => matches(c, "8462-4")));
+      }
+      const times = new Map();
+      for (const code of ["8480-6", "8462-4"]) {
+        for (const item of groups[code]) {
+          const date = measured(item);
+          const stamp = Date.parse(date);
+          if (!date.includes("T") || !Number.isFinite(stamp)) continue;
+          if (!times.has(stamp)) times.set(stamp, {});
+          const bucket = times.get(stamp);
+          (bucket[code] ||= []).push(item);
         }
-      } else if (!high || !low || (measured(high) !== measured(low) &&
-                 Date.parse(measured(high)) !== Date.parse(measured(low)))) {
-        return showRow("pressure", null);
       }
-      const a = high?.valueQuantity;
-      const b = low?.valueQuantity;
-      const compatible = !unit(a) || !unit(b) || unit(a) === unit(b);
-      const pair = compatible && a?.value != null && b?.value != null
-        ? { value: a.value + "/" + b.value, unit: unit(a) || unit(b) }
-        : null;
-      showRow("pressure", panel || high, pair);
+      for (const bucket of times.values()) {
+        const high = bucket["8480-6"], low = bucket["8462-4"];
+        if (high?.length === 1 && low?.length === 1) pair(measured(high[0]), high[0], low[0]);
+      }
+      return readings.sort((a, b) => timestamp(b.date) - timestamp(a.date));
     }
 
-    // Request all pages of this patient's six LOINC codes. Keep the newest Observation per code.
+    // Sort dated results and clinical records newest first, leaving missing dates at the end.
+    function timestamp(date) {
+      const time = Date.parse(date);
+      return Number.isFinite(time) ? time : -Infinity;
+    }
+
+    // Show the latest result on the closed row and the dated measurement history inside.
+    function showSeries(label, readings) {
+      const expandable = readings.length > 1;
+      const box = element(expandable ? "details" : "div", null, "series");
+      const heading = element(expandable ? "summary" : "div");
+      const line = element("span", null, "record-line");
+      line.append(element("strong", label), element("span", readings[0]?.value || missing, "score"));
+      heading.append(line);
+      if (readings.length) heading.append(element("small", [displayDate(readings[0].date),
+        expandable ? "View history (" + readings.length + ")" : ""].filter(Boolean).join(" · ")));
+      box.append(heading);
+      if (expandable) {
+        const history = element("div");
+        const rows = readings.map(reading => {
+          const row = element("li", null, "record-line");
+          row.append(element("span", displayDate(reading.date) || "Date unknown"), element("strong", reading.value));
+          return row;
+        });
+        pageRows(history, rows, "results");
+        box.append(history);
+      }
+      field("results").append(box);
+    }
+
+    // Request all pages of the six LOINC codes for this patient. Only the latest per code goes into the IPS.
     async function loadResults(client) {
-      const tokens = [];
-      for (const code of codes) tokens.push("http://loinc.org|" + code);
+      const tokens = codes.map(code => "http://loinc.org|" + code);
       const query = new URLSearchParams({ patient: client.patient.id, code: tokens.join(",") });
       const observations = await client.request("Observation?" + query, { flat: true, pageLimit: 0 });
-      const latest = {};
+      const groups = Object.fromEntries(codes.map(code => [code, []]));
       for (const item of observations) {
         if (item.resourceType !== "Observation" || ["cancelled", "entered-in-error"].includes(item.status)) continue;
         if (!belongsTo(item, client.patient.id)) continue;
-        for (const code of codes) {
-          if (!matches(item, code)) continue;
-          const time = Date.parse(measured(item));
-          const previous = Date.parse(measured(latest[code]));
-          if (!latest[code] || isNaN(previous) || time > previous) latest[code] = item;
+        for (const code of codes) if (matches(item, code)) groups[code].push(item);
+      }
+      for (const group of Object.values(groups)) group.sort((a, b) => timestamp(measured(b)) - timestamp(measured(a)));
+      const latest = Object.values(groups).map(group => group[0]).filter(Boolean);
+      if (latest.length) {
+        for (const [label, code] of [["Height", "8302-2"], ["Blood pressure", ""], ["HDL", "2085-9"], ["LDL", "13457-7"]]) {
+          showSeries(label, code ? groups[code].map(item => ({
+            date: measured(item), value: quantityText(item.valueQuantity)
+          })) : pressures(groups));
         }
       }
-      summary.Observation = [...new Set(Object.values(latest))];
-      if (!Object.keys(latest).length) {
-        field("message").textContent = "No matching results found.";
-        return;
-      }
-      showRow("height", latest["8302-2"]);
-      showPressure(latest);
-      showRow("hdl", latest["2085-9"]);
-      showRow("ldl", latest["13457-7"]);
-      field("message").textContent = "";
-      field("results").hidden = false;
+      field("message").textContent = latest.length ? "" : "No matching results found.";
+      summary.Observation = [...new Set(latest)];
+    }
+
+    // Both built-in launch choices use one journal per patient. Keep the original browser storage key.
+    // Reject a different authorized patient when the launcher embedded a specific ID.
+    function journalServer(server, id) {
+      const url = new URL(server);
+      const match = url.pathname.match(/^\/v\/r4\/sim\/([\w-]+)\/fhir\/?$/);
+      if (url.origin !== "https://launch.smarthealthit.org" || !match) return server;
+      const options = JSON.parse(atob(match[1].replace(/-/g, "+").replace(/_/g, "/")));
+      if (!Array.isArray(options) || options[0] !== 3 || !options[1] || options[4] !== 1) return server;
+      if (options[1] !== id) throw new Error("Unexpected patient");
+      options[1] = "";
+      options[4] = 0;
+      const encoded = btoa(JSON.stringify(options)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+      return url.origin + "/v/r4/sim/" + encoded + "/fhir";
     }
 
     // Restore SMART sign-in and request Patient first. Show name, gender, birth date and age before results.
@@ -403,9 +556,9 @@
           return;
         }
         field("patient-id").textContent = patientId;
-        restoreJournal(client.state.serverUrl, patientId);
+        restoreJournal(journalServer(client.state.serverUrl, patientId), patientId);
         summary.patient = patient;
-        showName(patient, client.state.serverUrl);
+        field("name").textContent = patientName(patient) || missing;
         // Capitalize the FHIR gender code for display while keeping the original record intact.
         const gender = patient.gender;
         field("gender").textContent = gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : missing;
@@ -430,59 +583,174 @@
       location.replace("./");
     });
     const summary = {};
-    const historyTypes = {
-      Condition: "Conditions", AllergyIntolerance: "Allergies",
-      MedicationRequest: "Medication orders", Immunization: "Immunizations"
-    };
-
     // Verify each record belongs to the selected patient before displaying or sharing it.
     function belongsTo(item, id) {
       const ref = (item.subject || item.patient)?.reference;
       return !!ref && ("/" + ref).replace(/\/_history\/[^/]+$/, "").endsWith("/Patient/" + id);
     }
 
-    // Read the coded description for each history entry, including orders and vaccine status.
-    function historyLabel(item) {
-      const label = codeText(item.medicationCodeableConcept || item.vaccineCode || item.code)
-        || item.medicationReference?.display || item.medicationReference?.reference || "Description unavailable";
-      const when = item.authoredOn || item.occurrenceDateTime || item.recordedDate || item.onsetDateTime;
-      return [label, item.status, codeText(item.clinicalStatus), codeText(item.verificationStatus),
-        displayDate(when)].filter(Boolean).join(" · ");
+    // Turn a status code such as on-hold into a readable label without changing the record.
+    function statusText(value) {
+      return value ? value.charAt(0).toUpperCase() + value.slice(1).replaceAll("-", " ") : "";
     }
 
-    // Request all pages of one history type. Empty records and failed searches have different messages.
+    // Add the recorded status in words beside each medication, visit or condition.
+    function recordRow(title, status) {
+      const row = element("li");
+      const heading = element("div", null, "record-line");
+      heading.append(element("strong", title || "Description unavailable"));
+      if (status) heading.append(element("span", statusText(status), "score"));
+      row.append(heading);
+      return row;
+    }
+
+    // Omit empty details so missing dates and absent providers aren't presented as facts.
+    function detailLine(row, label, value) {
+      if (value) row.append(element("small", label + " " + value));
+    }
+
+    // Only explicitly named diagnosis-date extensions identify a diagnosis date.
+    // R4 onset and chart entry dates have separate meanings.
+    function diagnosed(item) {
+      const ext = item.extension?.find(e => /\/(?:condition-)?(?:date-of-diagnosis|diagnosis-?date|dateOfDiagnosis)$/i.test(e.url));
+      return ext?.valueDateTime || ext?.valueDate;
+    }
+
+    // Read visit periods, condition dates, vaccination dates or allergy dates for sorting.
+    function historyDate(item) {
+      return item.period?.start || diagnosed(item) || item.onsetDateTime || item.onsetPeriod?.start ||
+        item.recordedDate || item.occurrenceDateTime || item.recorded;
+    }
+
+    // Display the clinical details that belong to each history type. No extra requests.
+    function historyRow(item) {
+      if (item.resourceType === "Encounter") {
+        const row = recordRow(codeText(item.type?.[0]) || item.class?.display || "Visit", item.status);
+        detailLine(row, "", visitType(item));
+        const start = displayDate(item.period?.start), end = displayDate(item.period?.end);
+        detailLine(row, "", start ? start + (end && end !== start ? " – " + end : "") : "Start date unknown");
+        detailLine(row, "Reason ·", item.reasonCode?.map(codeText).filter(Boolean).join(", ") || item.reasonReference?.[0]?.display);
+        const staff = item.participant?.map(p => p.individual?.display).filter(Boolean);
+        detailLine(row, "Care team ·", staff?.join(", "));
+        detailLine(row, "Location ·", item.location?.[0]?.location?.display || item.serviceProvider?.display);
+        return row;
+      }
+      const row = recordRow(codeText(item.vaccineCode || item.code), item.status || codeText(item.clinicalStatus));
+      if (item.resourceType === "Immunization") {
+        detailLine(row, "Date ·", displayDate(item.occurrenceDateTime) || item.occurrenceString || missing);
+      } else {
+        if (item.resourceType === "Condition") detailLine(row, "Diagnosed ·", displayDate(diagnosed(item)));
+        detailLine(row, "Onset ·", displayDate(item.onsetDateTime || item.onsetPeriod?.start) || item.onsetString);
+        detailLine(row, "Recorded ·", displayDate(item.recordedDate));
+        detailLine(row, "Verification ·", statusText(codeText(item.verificationStatus)));
+      }
+      return row;
+    }
+
+    // Read orders and reported use separately. An order date does not prove treatment began.
+    function medication(item, included = new Map()) {
+      const order = item.resourceType === "MedicationRequest";
+      const doses = (order ? item.dosageInstruction : item.dosage) || [];
+      const periods = order ? doses.map(d => d.timing?.repeat?.boundsPeriod).filter(Boolean) : [];
+      const use = item.effectivePeriod;
+      const ref = item.medicationReference;
+      const contained = item.contained?.find(c => c.resourceType === "Medication" && "#" + c.id === ref?.reference);
+      const name = codeText(item.medicationCodeableConcept) || ref?.display || codeText(contained?.code) || included.get(ref?.reference);
+      const row = recordRow(name || "Medication name unavailable", item.status || "unknown");
+      const label = order ? "Ordered" : "Reported use";
+      const date = displayDate(order ? item.authoredOn : item.effectiveDateTime);
+      detailLine(row, "", date ? label + " · " + date : order ? "Prescription order" : label);
+      detailLine(row, "Start ·", displayDate(use?.start));
+      detailLine(row, "Stop ·", displayDate(use?.end));
+      for (const period of periods) {
+        detailLine(row, "Planned start ·", displayDate(period.start));
+        detailLine(row, "Planned end ·", displayDate(period.end));
+      }
+      const instructions = doses.map(d => d.text).filter(Boolean);
+      const reason = codeText(item.reasonCode?.[0]) || item.reasonReference?.[0]?.display;
+      const prescriber = item.requester?.display;
+      if (instructions.length || reason || prescriber) {
+        const details = element("details");
+        details.append(element("summary", "Medication details"));
+        detailLine(details, "Directions ·", instructions.join(" · "));
+        detailLine(details, "Reason ·", reason);
+        detailLine(details, "Ordered by ·", prescriber);
+        row.append(details);
+      }
+      return { row, name, active: item.status === "active",
+        date: use?.start || item.effectiveDateTime || periods[0]?.start || item.authoredOn || use?.end || item.dateAsserted };
+    }
+
+    // Combine available medication sources. Keep active first and sort each group by date.
+    async function loadMedications(client) {
+      const included = new Map();
+      const [orders, statements] = await Promise.allSettled([
+        readRecords(client, "MedicationRequest", included), readRecords(client, "MedicationStatement", included)
+      ]);
+      const errors = [];
+      if (orders.status === "fulfilled") summary.MedicationRequest = orders.value;
+      else errors.push("Prescription orders unavailable.");
+      if (statements.status !== "fulfilled") errors.push("Reported use unavailable.");
+      const meds = [...(orders.value || []), ...(statements.value || [])].map(item => medication(item, included));
+      offerMedications(meds);
+      meds.sort((a, b) => Number(b.active) - Number(a.active) || timestamp(b.date) - timestamp(a.date));
+      const filter = field("med-filter");
+      filter.disabled = !meds.length;
+      if (!meds.some(m => m.active)) filter.value = "all";
+      // Apply the selected status without hiding records from the original summary.
+      filter.onchange = () => {
+        const rows = meds.filter(m => filter.value === "all" || m.active === (filter.value === "active"));
+        const empty = rows.length || errors.length === 2 ? "" : meds.length
+          ? "No matches for this filter." : "No medications found.";
+        field("med-status").textContent = [...errors, empty].join(" ").trim();
+        pageRows(field("medications"), rows.map(m => m.row), "medications");
+      };
+      filter.onchange();
+    }
+
+    // Fetch all pages for the authorized patient. Exclude mismatched or erroneous records.
+    async function readRecords(client, type, included) {
+      const path = type + "?patient=" + encodeURIComponent(client.patient.id);
+      const options = { flat: true, pageLimit: 0 };
+      let rows;
+      if (included) {
+        // Try to resolve medication names in the same patient query. Retry without optional includes.
+        try {
+          rows = await client.request(path + "&_include=" + type + ":medication", options);
+        } catch {
+          rows = await client.request(path, options);
+        }
+        for (const item of rows) {
+          if (item.resourceType === "Medication" && item.id) included.set("Medication/" + item.id, codeText(item.code));
+        }
+      } else rows = await client.request(path, options);
+      return rows.filter(item => item.resourceType === type && belongsTo(item, client.patient.id) &&
+        item.status !== "entered-in-error" && !item.verificationStatus?.coding?.some(c => c.code === "entered-in-error"));
+    }
+
+    // Display history five at a time. Visits are for viewing only and never added to the IPS.
     async function loadHistory(client, type) {
       const box = field(type);
       try {
-        const rows = await client.request(type + "?patient=" + encodeURIComponent(client.patient.id),
-          { flat: true, pageLimit: 0 });
-        const list = document.createElement("ul");
-        const records = [];
-        for (const item of rows) {
-          if (item.resourceType !== type || !belongsTo(item, client.patient.id)) continue;
-          if (item.status === "entered-in-error" || item.verificationStatus?.coding?.some(
-            // Ignore records marked as entered in error.
-            coding => coding.code === "entered-in-error")) continue;
-          const li = document.createElement("li");
-          li.textContent = historyLabel(item);
-          list.append(li);
-          records.push(item);
-        }
-        box.replaceChildren(records.length ? list : "No records returned for this patient.");
+        const records = await readRecords(client, type);
+        records.sort((a, b) => timestamp(historyDate(b)) - timestamp(historyDate(a)));
+        if (type === "Encounter") return showVisits(records);
+        if (records.length) pageRows(box, records.map(historyRow), "records");
+        else box.textContent = "No records found.";
         summary[type] = records;
       } catch {
         box.textContent = "Unable to load these records. Please try again later.";
       }
     }
 
-    // Load all five searches independently. Enable demo sharing only after every search succeeds.
+    // Load each section independently. Only the original IPS sources are required for sharing.
     async function prepareSummary(client) {
       field("history").hidden = false;
-      const searches = [loadResults(client)];
-      for (const type of Object.keys(historyTypes)) searches.push(loadHistory(client, type));
-      await Promise.allSettled(searches);
+      loadHistory(client, "Encounter");
+      await Promise.allSettled([loadResults(client), loadMedications(client),
+        loadHistory(client, "Condition"), loadHistory(client, "AllergyIntolerance"), loadHistory(client, "Immunization")]);
       if (!summary.Observation) field("message").textContent = "We couldn’t load your results. Please try again later.";
-      if (Object.keys(summary).length !== 6) {
+      if (!["patient", "Observation", "Condition", "AllergyIntolerance", "MedicationRequest", "Immunization"].every(key => summary[key])) {
         field("share-status").textContent = "Some records couldn’t load. Sharing is unavailable.";
       } else if (new URL(client.state.serverUrl).origin === "https://launch.smarthealthit.org") {
         field("confirm").disabled = false;
@@ -684,7 +952,7 @@
         const choices = new Set(Array.from(field("symptom").options, option => option.value));
         if (!Array.isArray(saved)) throw new Error();
         for (const entry of saved) {
-          if (!choices.has(entry?.symptom) || !Number.isInteger(entry.score) || entry.score < 0 ||
+          if (!choices.has(entry?.symptom) || !validDetails(entry) || !Number.isInteger(entry.score) || entry.score < 0 ||
               entry.score > 10 || typeof entry.flare !== "boolean" || typeof entry.day !== "string" ||
               !/^\d{4}-\d{2}-\d{2}$/.test(entry.day) || new Date(entry.day).toISOString().slice(0,10) !== entry.day)
             throw new Error();
@@ -737,10 +1005,101 @@
     const today = new Date();
     field("day").max = field("day").value = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
       .toISOString().slice(0, 10);
+    // Match the recorded encounter class or an explicit urgent-care visit type. Leave other visits unclassified.
+    function visitType(item) {
+      if (item.class?.code === "EMER") return "Emergency department";
+      if (["IMP", "ACUTE", "NONAC"].includes(item.class?.code)) return "Hospital admission";
+      if (item.type?.some(type => /\b(urgent|immediate) care\b/i.test(codeText(type)))) return "Urgent or immediate care";
+      return "";
+    }
+
+    // Filter chart encounters without counting entries in the personal log as extra hospital visits.
+    function showVisits(records) {
+      const filter = field("visit-filter");
+      filter.disabled = !records.length;
+      filter.onchange = () => {
+        const matches = records.filter(item => !filter.value || visitType(item) === filter.value);
+        if (matches.length) pageRows(field("Encounter"), matches.map(historyRow), "visits");
+        else field("Encounter").textContent = "No matching visits found.";
+      };
+      filter.onchange();
+    }
+
+    // Add medication names as choices, without assuming any prescription was actually taken.
+    function offerMedications(meds) {
+      const names = new Set(meds.map(m => m.name).filter(Boolean));
+      for (const name of [...names].sort()) {
+        if (name.length <= 1024) field("taken").append(new Option(name, "record:" + name));
+      }
+    }
+
+    // Show optional follow-up questions only for a marked flare or a selected medication.
+    function followUp() {
+      field("trigger-wrap").hidden = !field("flare").checked;
+      const taken = field("taken").value;
+      field("effect-wrap").hidden = field("effect").disabled = !taken;
+      field("custom-wrap").hidden = field("custom-med").disabled = taken !== "manual";
+    }
+    field("flare").onchange = followUp;
+    field("taken").onchange = () => {
+      field("effect").value = "";
+      followUp();
+    };
+
+    // Older saved entries have no extra fields. Validate any additional patient-reported details.
+    function validDetails(entry) {
+      for (const key of ["trigger", "care", "effect"]) {
+        if (entry[key] != null && !Array.from(field(key).options).some(option => option.value === entry[key])) return false;
+      }
+      return (!entry.trigger || entry.flare) && (entry.med == null ||
+        (typeof entry.med === "string" && entry.med.length <= 1024)) && !!entry.med === !!entry.effect;
+    }
+
+    // Put each patient's reported changes beside the medication history, separate from orders.
+    function showResponses() {
+      const rows = reports.filter(report => report.med).reverse().map(report => {
+        const row = recordRow(report.med, report.effect);
+        detailLine(row, displayDate(report.day) + " ·", report.symptom + " · " + report.score + "/10");
+        return row;
+      });
+      if (rows.length) pageRows(field("responses"), rows, "responses");
+      else field("responses").textContent = "Log a symptom with a medication to track how you felt afterward.";
+    }
+
+    // Select a visit interval for the overview and printout. Keep the full journal for saving.
+    function reviewPeriod() {
+      const from = field("since").value, to = field("through").value;
+      const invalid = (from && to && from > to) || !field("since").validity.valid || !field("through").validity.valid;
+      field("range-error").textContent = invalid ? "Check both dates. The summary still shows the last valid range." : "";
+      field("print-review").disabled = !!invalid;
+      if (invalid) return;
+      field("interval").textContent = (from || to ? (displayDate(from) || "First entry") + " – " +
+        (displayDate(to) || "Today") : "All dates") + " · Patient-reported symptoms";
+      const selected = reports.filter(r => (!from || r.day >= from) && (!to || r.day <= to));
+      summarizeFlares(selected);
+      drawMonths(selected);
+      const highlights = field("highlights");
+      highlights.replaceChildren();
+      const triggers = [...new Set(selected.map(r => r.trigger).filter(Boolean))];
+      const care = [...new Set(selected.map(r => r.care).filter(Boolean))];
+      detailLine(highlights, "Possible triggers ·", triggers.join(", "));
+      detailLine(highlights, "Care reported ·", care.join(", "));
+      highlights.hidden = !highlights.childElementCount;
+      showEntries(selected);
+    }
+
+    field("since").max = field("through").max = field("day").max;
+    field("since").onchange = field("through").onchange = reviewPeriod;
+    field("print-review").onclick = () => window.print();
+    field("all-days").onclick = () => {
+      field("since").value = field("through").value = "";
+      reviewPeriod();
+    };
+
     // Group the dated reports by month. Count each logged date once, even with multiple symptoms.
-    function drawMonths() {
+    function drawMonths(selected) {
       const months = new Map();
-      for (const report of reports) {
+      for (const report of selected) {
         const key = report.day.slice(0, 7);
         if (!months.has(key)) months.set(key, { logged: new Set(), flares: new Set() });
         const month = months.get(key);
@@ -771,11 +1130,11 @@
     }
 
     // Count only checked reports and distinct calendar days. Never infer episodes from a score.
-    function summarizeFlares() {
+    function summarizeFlares(selected) {
       const days = new Set();
       let count = 0;
       let total = 0;
-      for (const report of reports) {
+      for (const report of selected) {
         if (!report.flare) continue;
         days.add(report.day);
         count++;
@@ -784,8 +1143,9 @@
       field("dayCount").textContent = days.size;
       field("severityIcon").className = count ? tone(total / count) : "";
       field("mean").textContent = count ? (total / count).toFixed(1) + "/10" : "—";
-      field("reportCount").textContent = reports.length;
-      field("placeholder").hidden = true;
+      field("reportCount").textContent = selected.length;
+      field("placeholder").hidden = !!selected.length;
+      field("placeholder").textContent = reports.length ? "No entries in this date range." : "Your chart will appear after your first entry.";
       field("flare-summary").textContent = count
         ? count + (count === 1 ? " entry marked as a flare" : " entries marked as flares")
         : "No entries marked as flares.";
@@ -794,24 +1154,37 @@
     // Add a symptom, then refresh the flare totals and dated list.
     field("journal").onsubmit = function (event) {
       event.preventDefault();
-      reports.push({ day: field("day").value, symptom: field("symptom").value,
+      const taken = field("taken").value;
+      const med = taken === "manual" ? field("custom-med").value.trim() : taken.slice(7);
+      reports.push({ trigger: field("flare").checked ? field("trigger").value : "",
+        care: field("care").value, med, effect: med ? field("effect").value : "", day: field("day").value, symptom: field("symptom").value,
         score: field("score").valueAsNumber, flare: field("flare").checked });
+      // Include the new entry even if a previous review used a narrower date range.
+      field("since").value = field("through").value = "";
       renderReports();
       saveJournal();
       field("score").value = "5";
       field("score").oninput();
       showPage("overview");
       field("flare").checked = false;
+      for (const id of ["trigger", "care", "taken", "custom-med", "effect"]) field(id).value = "";
+      followUp();
     };
 
     // Rebuild totals, monthly chart and history after adding or restoring reports.
     function renderReports() {
       // Sort by calendar date so earlier entries appear first.
       reports.sort((a, b) => a.day.localeCompare(b.day));
-      summarizeFlares();
-      drawMonths();
+      showResponses();
+      reviewPeriod();
+      field("log-status").textContent = field("remember").checked
+        ? "Saved in this browser" : "This session only";
+    }
+
+    // Show the patient's own observations for the chosen dates, newest first.
+    function showEntries(selected) {
       field("entries").replaceChildren();
-      for (const report of reports) {
+      for (const report of selected) {
         const row = document.createElement("li");
         const line = document.createElement("div");
         line.className = "row";
@@ -830,6 +1203,9 @@
           flag.textContent = "Flare";
           row.append(flag);
         }
+        detailLine(row, "Possible trigger ·", report.trigger);
+        detailLine(row, "Care ·", report.care);
+        if (report.med) detailLine(row, "After " + report.med + " ·", report.effect);
         const level = document.createElement("div");
         level.className = "level " + tone(report.score);
         level.setAttribute("aria-hidden", "true");
@@ -839,8 +1215,6 @@
         row.append(level);
         field("entries").prepend(row);
       }
-      field("log-status").textContent = field("remember").checked
-        ? "Saved in this browser" : "This session only";
     }
 
     openRecord();
