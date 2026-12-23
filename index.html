@@ -7,60 +7,83 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    select, input { font:inherit; max-width:100%; }
-    meter { width:6rem; vertical-align:middle; }
-    #months { list-style:none; padding:0; }
-    #months li { margin:1rem 0; }
-    #months b { display:block; }
-    .track { display:block; height:.8rem; background:#e6ebef; border-radius:.3rem; overflow:hidden; }
-    .track span { display:block; height:100%; background:#08796d; }
-    #history { overflow-wrap:anywhere; }
-    details { border-top:1px solid #dde6eb; padding:.8rem 0; }
+    :root { --ink:#38253f; --accent:#913f68; --soft:#f7e4ef; --peach:#ffebdf; --violet:#eee8fb; --muted:#67596d; --line:#e9e1e7; }
+    * { box-sizing:border-box; }
+    [hidden] { display:none!important; }
+    body { margin:0; background:#faf8fa; color:var(--ink); font:1rem/1.55 system-ui,sans-serif; }
+    header { background:white; border-bottom:1px solid var(--line); }
+    header nav, main { max-width:68rem; margin:auto; padding:0 1.25rem; }
+    header nav,.row,strong { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
+    header nav { min-height:4.4rem; }
+    strong { font-size:1.5rem; letter-spacing:-.06em; gap:0; }
+    strong svg { margin-right:.5rem; }
+    strong svg,strong span,a,output { color:var(--accent); }
+    a { padding:.65rem 0; margin-right:1rem; text-underline-offset:.25em; }
+    h1,h2,h3 { letter-spacing:-.035em; margin:0; line-height:1.25; }
+    h1 { font-size:1.85rem; margin:1.6rem 0 1rem; }
+    h2 { font-size:1.4rem; }
+    h3 { font-size:1.15rem; }
+    p,small,dt { color:var(--muted); }
+    p { margin:.65rem 0; }
+    small,dt { font-size:.9rem; }
+    section { background:white; border:1px solid var(--line); border-radius:1.25rem; padding:1.4rem; min-width:0; overflow-wrap:anywhere; }
+    dl,dd { margin:0; }
+    dd { font-weight:620; }
+    #identity { background:linear-gradient(115deg,var(--peach),var(--soft) 55%,var(--violet)); border:0; }
+    #identity dl { display:flex; flex-wrap:wrap; gap:.6rem 3rem; align-items:center; }
+    #identity div:first-child { flex:1 1 17rem; }
+    #name { font-size:1.25rem; }
+    button,select,input,textarea { font:inherit; accent-color:var(--accent); max-width:100%; }
+    button { border:0; cursor:pointer; background:var(--accent); color:white; padding:.7rem 1.1rem; font-weight:600; border-radius:.8rem; }
+    button:disabled { background:#716677; }
+    button:hover { filter:brightness(.92); }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+    h2:focus,h3:focus { outline:none; }
+    #views { display:flex; border-bottom:1px solid var(--line); margin:.85rem 0 1.45rem; }
+    #views button { background:none; color:var(--muted); border-radius:0; border-bottom:3px solid transparent; }
+    #views button[aria-current] { color:var(--accent); border-color:currentColor; }
+    #metrics,.columns { display:grid; gap:1rem; margin:1rem 0; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    #metrics div { border-radius:1.15rem; background:var(--soft); padding:1rem 1.3rem; }
+    #metrics div:nth-child(2) { background:var(--peach); }
+    #metrics div:last-child { background:var(--violet); }
+    #metrics dd { font-size:2rem; letter-spacing:-.04em; }
+    .columns { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+    #history { padding-bottom:3rem; }
+    #months,#entries { list-style:none; padding:0; max-height:22rem; overflow:auto; }
+    #months li,#entries li,details,#results div { padding:1rem 0; border-top:1px solid var(--line); }
+    #months b,meter { display:block; }
+    .track,meter { width:100%; margin-top:.5rem; }
+    .track { height:.8rem; display:block; background:#f0ecf2; border-radius:1rem; overflow:hidden; }
+    .track span { display:block; height:100%; background:var(--accent); }
+    meter::-webkit-meter-optimum-value { background:var(--accent); }
+    #log,#sharing { max-width:43rem; margin:auto; }
+    label { display:block; margin:1rem 0; font-weight:550; }
+    select,input:not([type=checkbox]),textarea { display:block; width:100%; padding:.7rem; margin:.35rem 0; border:1px solid #ab9dae; border-radius:.6rem; background:white; color:inherit; }
+    input[type=checkbox] { width:1.15rem; height:1.15rem; vertical-align:middle; }
+    output { float:right; }
     summary { cursor:pointer; font-weight:600; }
-    ul { padding-left:1.25rem; }
-    li, #history p, label { display:block; margin:.6rem 0; }
-    li { display:list-item; }
-    button { font:inherit; padding:.7rem 1rem; background:#00685f; color:white; border:0; border-radius:.5rem; }
-    button:disabled { background:#526472; }
-    textarea { width:100%; box-sizing:border-box; }
-    #qr img, #qr canvas { max-width:100%; height:auto; margin:auto; }
-    #qr { padding:1.25rem; }
-    body { margin:0; background:#f4f7fa; color:#152f45; font:1rem/1.55 system-ui,sans-serif; }
-    header { background:#123348; color:white; }
-    nav, main { max-width:46rem; margin:auto; padding:0 1rem; }
-    nav { display:flex; align-items:center; justify-content:space-between; min-height:4rem; }
-    strong { font-size:1.25rem; letter-spacing:-.04em; }
-    strong span { color:#7ce6cf; }
-    a { color:#00685f; text-underline-offset:.2em; display:inline-block; padding:.7rem 0; }
-    nav a { color:white; }
-    a:focus-visible { outline:3px solid #df8712; outline-offset:3px; }
-    h1 { font-size:clamp(1.65rem,5vw,2.2rem); letter-spacing:-.04em; margin:1.5rem 0 1rem; }
-    section { background:white; border:1px solid #d7e2e8; border-radius:1rem; margin-bottom:1.25rem; padding:1.25rem; }
-    h2 { font-size:1.25rem; margin:0 0 .75rem; }
-    dl,p { margin:0; }
-    dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
-    #identity { border-top:4px solid #08796d; }
-    #identity dl { display:flex; flex-wrap:wrap; gap:1rem 12%; }
-    #identity div:first-child { width:100%; }
-    #name { font-size:1.35rem; }
-    #identity dt, small, [role=status] { color:#496075; }
-    #results div { display:grid; grid-template-columns:1fr 1.6fr; align-items:center; gap:.5rem; padding:1rem 0; border-top:1px solid #dde6eb; }
-    #results div:last-child { padding-bottom:0; }
-    #results dd { display:flex; align-items:center; justify-content:space-between; gap:.25rem; font-size:1.1rem; font-variant-numeric:tabular-nums; }
-    small { font-weight:400; font-size:.9rem; }
-    #signed-out a:first-of-type { margin-right:1.5rem; }
-    @media(max-width:36rem) {
+    #results div { display:flex; justify-content:space-between; gap:.6rem; }
+    #results dd { text-align:right; }
+    #results small { display:block; font-weight:400; }
+    #qr img,#qr canvas { max-width:100%; height:auto; margin:1rem auto; }
+    @media(max-width:42rem) {
+      main,header nav { padding:0 .8rem; }
+      #identity dl { gap:.6rem 1rem; }
       section { padding:1rem; }
-      #results div { grid-template-columns:1fr 1fr; }
-      #results dd { display:block; text-align:right; }
-      small { display:block; }
+      #views { display:grid; grid-template-columns:1fr 1fr; }
+      #views button { padding:.7rem .15rem; }
+      #metrics { gap:.4rem; }
+      #metrics div { padding:.75rem .45rem; display:flex; flex-direction:column; justify-content:space-between; }
+      #metrics dt { font-size:.8rem; }
+      #metrics dd { font-size:1.25rem; }
+      .columns { grid-template-columns:1fr; }
     }
   </style>
 </head>
 <body>
   <header>
     <nav aria-label="Account">
-      <strong>Flare<span>Sync</span></strong>
+      <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M1 23h30M6 20a10 10 0 0120 0M16 2v4M4 7l3 3M28 7l-3 3M7 28h18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>Flare<span>Sync</span></strong>
       <a href="./" id="sign-out" hidden>Sign out</a>
     </nav>
   </header>
@@ -74,15 +97,57 @@
       <a href="./health.html">Health check</a>
     </section>
     <section id="identity" hidden>
-      <h2>Patient details</h2>
+
       <dl>
-        <div><dt>Name</dt><dd id="name"></dd></div>
+        <div><dt>Sandbox patient</dt><dd id="name"></dd></div>
         <div><dt>Gender</dt><dd id="gender"></dd></div>
         <div><dt>Birth date</dt><dd id="birth"></dd></div>
         <div><dt>Age</dt><dd id="age"></dd></div>
       </dl>
     </section>
-    <section id="recent" hidden>
+    <div id="history" hidden>
+      <nav id="views" aria-label="My record">
+        <button data-page="overview" aria-current="page">Overview</button>
+        <button data-page="log">Symptom log</button>
+        <button data-page="record">Health record</button>
+        <button data-page="sharing">Share</button>
+      </nav>
+      <div id="overview" class="page">
+        <div class="row"><h2>My flare summary</h2><button data-page="log">＋ Log symptom</button></div>
+        <dl id="metrics" aria-live="polite">
+          <div><dt>Flare days</dt><dd id="dayCount">—</dd></div>
+          <div><dt>Avg. flare severity</dt><dd id="mean">—</dd></div>
+          <div><dt>Symptom entries</dt><dd id="reportCount">0</dd></div>
+        </dl>
+        <p id="flare-summary" role="status">Log a symptom to start your summary for this session.</p>
+        <div class="columns">
+          <section><h3>Flare days by month</h3>
+            <p id="placeholder">Your chart will appear after your first entry.</p>
+            <div id="monthly" hidden><ul id="months"></ul></div>
+            <small>Bars compare recorded flare days. Each date counts once. Unlogged days are unknown.</small>
+          </section>
+          <section><h3>Symptom history</h3><p id="log-status" role="status">No entries yet.</p><ol id="entries"></ol></section>
+        </div>
+      </div>
+      <section id="log" class="page" hidden>
+        <h2>Log a symptom</h2>
+        <p>Use made-up data. Entries clear on refresh or sign-out and stay out of your shared health record.</p>
+        <form id="journal">
+          <label>Date <input type="date" id="day" required></label>
+          <label>Symptom <select id="symptom">
+            <option>Joint pain</option><option>Fatigue</option><option>Morning stiffness</option>
+            <option>Dry eyes</option><option>Dry mouth</option><option>Rash</option>
+          </select></label>
+          <label>Severity <output id="rating" for="score">5 / 10</output>
+            <input id="score" type="range" min="0" max="10" value="5"></label>
+          <div class="row"><small>0 · None</small><small>10 · Worst</small></div>
+          <label><input id="flare" type="checkbox"> I consider this a flare</label>
+          <button>Add entry &amp; view summary</button>
+        </form>
+
+      </section>
+      <div id="record" class="page columns" hidden>
+        <section id="recent" hidden>
       <h2>Recent results</h2>
       <p role="status" id="message">Loading results…</p>
       <dl id="results" hidden>
@@ -92,33 +157,8 @@
         <div><dt>LDL</dt><dd id="ldl"></dd></div>
       </dl>
     </section>
-    <div id="history" hidden>
-      <section>
-        <h2>Autoimmune symptom log</h2>
-        <p>Practice with made-up entries. These patient reports clear on refresh or sign-out and stay out of your medical record and shared summary.</p>
-        <form id="journal">
-          <label>Date <input type="date" id="day" required></label>
-          <label>Symptom <select id="symptom">
-            <option>Joint pain</option><option>Fatigue</option><option>Morning stiffness</option>
-            <option>Dry eyes</option><option>Dry mouth</option><option>Rash</option>
-          </select></label>
-          <label>Severity (0 to 10) <input id="score" type="number" min="0" max="10" required></label>
-          <label><input id="flare" type="checkbox"> I consider this a flare</label>
-          <button>Add entry</button>
-        </form>
-        <h3>My flare summary</h3>
-        <p id="flare-summary" role="status">Mark an entry as a flare to see your summary here.</p>
-        <small>Each date counts once, even if you log several symptoms. A flare can last more than one day. Only entries on this page count.</small>
-        <div id="monthly" hidden>
-          <h3>Flare days by month</h3>
-          <small>Bars count days marked as a flare on a scale of 0–31. Only months with entries appear. Unlogged days are unknown.</small>
-          <ul id="months"></ul>
-        </div>
-        <h3>Reported severity over time</h3>
-        <p id="log-status" role="status">No entries yet.</p>
-        <ol id="entries"></ol>
-      </section>
-      <section>
+
+        <section>
         <h2>Health history</h2>
         <p>Review your records before your next autoimmune care visit. Medication orders may include past prescriptions.</p>
         <details><summary>Conditions</summary><div id="Condition">Loading…</div></details>
@@ -126,7 +166,9 @@
         <details><summary>Medication orders</summary><div id="MedicationRequest">Loading…</div></details>
         <details><summary>Immunizations</summary><div id="Immunization">Loading…</div></details>
       </section>
-      <section>
+
+      </div>
+      <section id="sharing" class="page" hidden>
         <h2>Share my health record</h2>
         <p>Your practice symptom log and flare summary stay on this page. They aren’t included in the link.</p>
         <p>This demo encrypts your International Patient Summary and uploads it to a public demo service. It includes the full patient and history records and latest matching observations, including fields beyond what’s shown here.</p>
@@ -513,7 +555,24 @@
       return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     }
 
-    // Keep practice entries in page memory only. Plot dated scores without estimating missing days.
+    // Switch views locally so entries stay available while reviewing the record.
+    function showPage(id) {
+      for (const page of document.querySelectorAll(".page")) page.hidden = page.id !== id;
+      for (const button of field("views").children) {
+        if (button.dataset.page === id) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      }
+      field(id).querySelector("h2,h3").setAttribute("tabindex", "-1");
+      field(id).querySelector("h2,h3").focus();
+    }
+
+    for (const button of document.querySelectorAll("[data-page]")) {
+      // Open the view named on the selected navigation button.
+      button.onclick = () => showPage(button.dataset.page);
+    }
+    // Display the exact severity score as the slider moves.
+    field("score").oninput = () => field("rating").value = field("score").value + " / 10";
+    // Keep practice entries only in page memory.
     const reports = [];
     const today = new Date();
     field("day").max = field("day").value = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
@@ -528,6 +587,9 @@
         month.logged.add(report.day);
         if (report.flare) month.flares.add(report.day);
       }
+      // Scale all bars to the same largest count so small differences remain visible.
+      let scale = 1;
+      for (const month of months.values()) scale = Math.max(scale, month.flares.size);
       field("months").replaceChildren();
       for (const [key, month] of months) {
         const row = document.createElement("li");
@@ -539,7 +601,7 @@
         track.setAttribute("aria-hidden", "true");
         const bar = document.createElement("span");
         const count = month.flares.size;
-        bar.style.width = (100 * count / 31) + "%";
+        bar.style.width = (100 * count / scale) + "%";
         track.append(bar);
         row.append(title, count + (count === 1 ? " flare day" : " flare days") +
           " · " + month.logged.size + (month.logged.size === 1 ? " day logged" : " days logged"), track);
@@ -559,9 +621,12 @@
         count++;
         total += report.score;
       }
+      field("dayCount").textContent = days.size;
+      field("mean").textContent = count ? (total / count).toFixed(1) + "/10" : "—";
+      field("reportCount").textContent = reports.length;
+      field("placeholder").hidden = true;
       field("flare-summary").textContent = count
-        ? "Flare entries: " + count + " · Days with a flare: " + days.size +
-          " · Average severity per flare entry: " + (total / count).toFixed(1) + "/10"
+        ? count + (count === 1 ? " entry marked as a flare" : " entries marked as flares") + " · Average based on marked entries only."
         : "No entries marked as a flare on this page.";
     }
 
@@ -583,10 +648,12 @@
         bar.setAttribute("aria-label", report.symptom + " severity");
         row.append(displayDate(report.day) + " · " + report.symptom + " · " + report.score +
           "/10 " + (report.flare ? "· Flare " : ""), bar);
-        field("entries").append(row);
+        field("entries").prepend(row);
       }
-      field("log-status").textContent = "Entries on this page: " + reports.length;
-      field("score").value = "";
+      field("log-status").textContent = "This session · Most recent first";
+      field("score").value = "5";
+      field("score").oninput();
+      showPage("overview");
       field("flare").checked = false;
     };
 
