@@ -128,7 +128,7 @@
     <section id="identity" aria-label="Patient details" hidden>
 
       <dl>
-        <div><dt>Sandbox patient</dt><dd id="name"></dd></div>
+        <div><dt>Sandbox patient</dt><dd id="name"></dd><dd><small>Patient ID <span id="patient-id"></span></small></dd></div>
         <div><dt>Gender</dt><dd id="gender"></dd></div>
         <div><dt>Birth date</dt><dd id="birth"></dd></div>
         <div><dt>Age</dt><dd id="age"></dd></div>
@@ -160,7 +160,12 @@
       </div>
       <section id="log" class="page" hidden>
         <h2>Log a symptom</h2>
-        <p>Use made-up data. Entries clear on refresh or sign-out and stay out of your shared health record.</p>
+        <p>Use made-up symptoms only. These entries stay out of your medical record and shared summary.</p>
+        <div id="local-choice" hidden>
+          <label><input type="checkbox" id="remember" autocomplete="off"> Remember practice entries on this browser</label>
+          <small>Anyone using this browser profile could read saved entries. Avoid shared computers. Uncheck to delete the saved copy for this patient.</small>
+        </div>
+        <p id="journal-note" role="status">Unsaved entries clear on refresh or sign-out.</p>
         <form id="journal">
           <label>Date <input type="date" id="day" required></label>
           <label>Symptom <select id="symptom">
@@ -199,7 +204,7 @@
       </div>
       <section id="sharing" class="page" hidden>
         <h2>Share my health record</h2>
-        <p>Your practice symptom log and flare summary stay on this page. They aren’t included in the link.</p>
+        <p>The link excludes your practice symptom log and flare summary.</p>
         <p>This demo encrypts your International Patient Summary and uploads it to a public demo service. It includes the full patient and history records and latest matching observations, including fields beyond what’s shown here.</p>
         <p>Anyone with the SMART Health Link or QR code can read the summary. Signing out won’t revoke it.</p>
         <label><input type="checkbox" id="confirm" disabled> I confirm this is synthetic sandbox data and agree to upload it.</label>
@@ -350,7 +355,15 @@
         client = await FHIR.oauth2.ready();
         if (!client.patient.id) throw new Error("Missing patient");
         field("sign-out").hidden = false;
-        const patient = await client.patient.read();
+        // Check the returned resource against the authorized ID before showing any record or journal.
+        const patientId = client.patient.id;
+        const patient = await client.patient.read({ cache: "no-store" });
+        if (patient?.resourceType !== "Patient" || patient.id !== patientId || client.patient.id !== patientId) {
+          field("status").textContent = "The patient ID didn’t match the signed-in record. Sign out and select the patient again.";
+          return;
+        }
+        field("patient-id").textContent = patientId;
+        restoreJournal(client.state.serverUrl, patientId);
         summary.patient = patient;
         field("name").textContent = formatName(patient);
         // Capitalize the FHIR gender code for display while keeping the original record intact.
@@ -612,7 +625,74 @@
       field("rating").className = tone(this.valueAsNumber);
     };
     field("score").oninput();
-    // Keep practice entries only in page memory.
+    // Practice logs are kept separate by SMART server and patient ID. Never store the FHIR record or tokens.
+    let journalKey;
+    let savedCopy = null;
+
+    // Restore only validated practice reports from this browser for the verified sandbox patient.
+    function restoreJournal(server, id) {
+      try {
+        const url = new URL(server);
+        if (url.origin !== "https://launch.smarthealthit.org") return;
+        journalKey = "FlareSync.practice.v1:" + url.origin + url.pathname.replace(/\/$/, "") + ":" + id;
+        field("local-choice").hidden = false;
+        field("remember").checked = false;
+        savedCopy = localStorage.getItem(journalKey);
+        if (savedCopy === null) return;
+        field("remember").checked = true;
+        const saved = JSON.parse(savedCopy);
+        const choices = new Set(Array.from(field("symptom").options, option => option.value));
+        if (!Array.isArray(saved)) throw new Error();
+        for (const entry of saved) {
+          if (!choices.has(entry?.symptom) || !Number.isInteger(entry.score) || entry.score < 0 ||
+              entry.score > 10 || typeof entry.flare !== "boolean" || typeof entry.day !== "string" ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(entry.day) || new Date(entry.day).toISOString().slice(0,10) !== entry.day)
+            throw new Error();
+        }
+        for (const entry of saved) reports.push(entry);
+        if (reports.length) renderReports();
+        field("journal-note").textContent = "Saving practice entries for this patient on this browser.";
+      } catch {
+        field("journal-note").textContent = "Couldn’t read saved entries. New entries are temporary.";
+        field("log-status").textContent = "Couldn’t read saved entries.";
+        field("remember").disabled = true;
+      }
+    }
+
+    // Save only with permission. Unchecking removes the stored copy and keeps this page open.
+    function saveJournal() {
+      const toggle = field("remember");
+      if (!journalKey || toggle.disabled) return;
+      try {
+        if (localStorage.getItem(journalKey) !== savedCopy) {
+          toggle.disabled = true;
+          field("journal-note").textContent = "The saved log changed in another tab. This page won’t overwrite it.";
+          field("log-status").textContent = "Changes on this page aren’t saved.";
+          return;
+        }
+        if (toggle.checked) {
+          const next = JSON.stringify(reports);
+          localStorage.setItem(journalKey, next);
+          savedCopy = next;
+          field("journal-note").textContent = "Saved on this browser for this patient.";
+          field("log-status").textContent = "Saved on this browser · Most recent first";
+        } else if (savedCopy !== null) {
+          localStorage.removeItem(journalKey);
+          savedCopy = null;
+          field("journal-note").textContent = "Saved copy removed. Entries clear on refresh or sign-out.";
+          field("log-status").textContent = "This session only";
+        }
+      } catch {
+        toggle.checked = savedCopy !== null;
+        field("log-status").textContent = field("journal-note").textContent =
+          "Couldn’t update browser storage. Any previous saved copy may remain.";
+      }
+    }
+    field("remember").onchange = saveJournal;
+    // Recheck authorization when the browser restores an old page from its history.
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted) location.reload();
+    });
     const reports = [];
     const today = new Date();
     field("day").max = field("day").value = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
@@ -676,6 +756,16 @@
       event.preventDefault();
       reports.push({ day: field("day").value, symptom: field("symptom").value,
         score: field("score").valueAsNumber, flare: field("flare").checked });
+      renderReports();
+      saveJournal();
+      field("score").value = "5";
+      field("score").oninput();
+      showPage("overview");
+      field("flare").checked = false;
+    };
+
+    // Rebuild totals, monthly chart and history after adding or restoring reports.
+    function renderReports() {
       // Sort by calendar date so earlier entries appear first.
       reports.sort((a, b) => a.day.localeCompare(b.day));
       summarizeFlares();
@@ -709,12 +799,9 @@
         row.append(level);
         field("entries").prepend(row);
       }
-      field("log-status").textContent = "This session · Most recent first";
-      field("score").value = "5";
-      field("score").oninput();
-      showPage("overview");
-      field("flare").checked = false;
-    };
+      field("log-status").textContent = field("remember").checked
+        ? "Saved on this browser · Most recent first" : "This session · Most recent first";
+    }
 
     openRecord();
   </script>
