@@ -52,47 +52,176 @@
     :focus-visible { outline:3px solid var(--plum); outline-offset:3px; }
     [tabindex="-1"]:focus { outline:none; }
     #error { overflow-wrap:anywhere; }
+    #search label { font-weight:var(--bold); }
+    #search .row { margin-top:var(--sm); }
+    #query { min-height:3.125rem; border-radius:var(--control); padding:var(--sm); border:1px solid var(--plum); flex:1 1 12rem; min-width:0; }
+    .secondary { background:var(--lilac); color:var(--plum); flex:1 1 auto; }
+    .secondary:hover { background:var(--cream); }
+    .alternatives { border-top:1px solid var(--border); padding-top:var(--space); margin-block:var(--space); }
+    #matches button { display:block; width:100%; text-align:left; margin-top:var(--sm); overflow-wrap:anywhere; }
+    #matches small { display:block; font-weight:var(--regular); }
   </style>
 </head>
 <body>
   <header><nav aria-label="FlareSync"><strong class="brand"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17h20M6 17a6 6 0 0112 0M12 3v4M4 7l2 2M20 7l-2 2M6 21h12"/></svg>FlareSync</strong></nav></header>
   <main><section class="standalone">
-    <h1>Starting patient sign-in…</h1>
-    <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
+    <h1>Choose a patient</h1>
+    <form id="search">
+      <label for="query">Search the SMART sandbox by first or last name</label>
+      <div class="row">
+        <input type="search" id="query" autocomplete="off" maxlength="80" required>
+        <button>Search</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
     <p id="error" role="alert"></p>
+    <div id="matches"></div>
+    <div class="row alternatives">
+      <button id="browse" class="secondary">Browse all patients</button>
+      <button id="original" class="secondary">Use original list</button>
+    </div>
+    <a href="./">Back to FlareSync</a>
   </section></main>
   <script>
-    // Patient standalone against the SMART Health IT R4 sandbox.
-    // The sandbox reads the "/sim/..." segment and shows a patient login
-    // because the launch type is patient-standalone (the 3 below).
-    // A different iss on the query string wins, so the SMART Launcher can
-    // still start this same page.
-    var launchOptions = [
-      3, "", "", "AUTO",
-      0, 0, 0,
-      "", "", "", "", "", "", "",
-      0, 1, ""
-    ];
+    const statusLine = document.getElementById("status");
+    const errorLine = document.getElementById("error");
+    const results = document.getElementById("matches");
+    const search = document.getElementById("search");
+    const pickerOrigin = "https://patient-browser.smarthealthit.org";
+    let picker, closedTimer, searchRequest;
 
-    var sandboxIss = "https://launch.smarthealthit.org/v/r4/sim/"
-      + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
-      + "/fhir";
+    // Prefer an official Patient.name. Preserve formatted text or build the name with the supplied title.
+    function patientName(patient) {
+      const names = Array.isArray(patient.name) ? patient.name : [];
+      let fallback;
+      for (const name of names) {
+        if (!name) continue;
+        const given = Array.isArray(name.given) ? name.given : [];
+        const family = name.family || "";
+        const prefix = Array.isArray(name.prefix) ? name.prefix : [];
+        const suffix = Array.isArray(name.suffix) ? name.suffix : [];
+        const text = typeof name.text === "string" ? name.text.trim() : "";
+        if (!text && !given.join(" ").trim() && !family.trim()) continue;
+        const full = text || [...prefix, ...given, family, ...suffix].filter(Boolean).join(" ");
+        if (name.use === "official") return full;
+        fallback ||= full;
+      }
+      return fallback;
+    }
 
-    // authorize() redirects the browser. Code after it does not run
-    // unless the sandbox cannot be reached.
-    FHIR.oauth2.authorize({
-      // Public client. The sandbox does not require a registered secret.
-      clientId: "my_web_app",
-      // launch/patient asks the sandbox to pick the patient during sign-in.
-      scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read",
-      // Must be this app's index.html. fhir-client turns the relative URL
-      // into the full GitHub Pages URL before sending it.
-      redirectUri: "index.html",
-      iss: sandboxIss
-    }).catch(function (error) {
-      document.querySelector("h1").textContent = "Could not start sign-in";
-      document.getElementById("error").textContent = error.message || String(error);
+    // Search the public sample directory only. Show the original name, birthday and ID for each match.
+    search.onsubmit = async function (event) {
+      event.preventDefault();
+      const name = document.getElementById("query").value.trim();
+      if (!name) return;
+      searchRequest?.abort();
+      const request = searchRequest = new AbortController();
+      results.replaceChildren();
+      errorLine.textContent = "";
+      statusLine.textContent = "Searching…";
+      try {
+        const params = new URLSearchParams({ name, _elements: "id,name,birthDate", _count: 25 });
+        const response = await fetch("https://launch.smarthealthit.org/v/r4/fhir/Patient?" + params,
+          { signal: request.signal, cache: "no-store" });
+        if (!response.ok) throw new Error();
+        const bundle = await response.json();
+        if (request.signal.aborted) return;
+        if (bundle.resourceType !== "Bundle") throw new Error();
+        for (const { resource } of bundle.entry || []) {
+          if (resource?.resourceType !== "Patient" || !validId(resource.id)) continue;
+          const button = document.createElement("button");
+          button.className = "secondary";
+          button.textContent = patientName(resource) || "Name unavailable";
+          const detail = document.createElement("small");
+          detail.textContent = [resource.birthDate, "ID " + resource.id].filter(Boolean).join(" · ");
+          button.append(detail);
+          button.onclick = () => authorize(resource.id);
+          results.append(button);
+        }
+        statusLine.textContent = !results.childElementCount ? "No matches. Try another name."
+          : bundle.link?.some(link => link.relation === "next")
+            ? "First matches shown. Narrow your search or browse all patients."
+            : "Select a patient to continue.";
+      } catch {
+        if (request.signal.aborted) return;
+        statusLine.textContent = "";
+        errorLine.textContent = "Search unavailable. Try browsing or use the original list.";
+      }
+    };
+
+    // Only a single FHIR resource ID can be passed to the sandbox launcher.
+    function validId(value) {
+      return typeof value === "string" && /^[a-zA-Z0-9.-]{1,64}$/.test(value);
+    }
+
+    // Open SMART's full R4 patient browser with its filters, as in the course launcher.
+    document.getElementById("browse").onclick = function () {
+      searchRequest?.abort();
+      errorLine.textContent = statusLine.textContent = "";
+      if (picker && !picker.closed) return picker.focus();
+      picker = window.open(pickerOrigin + "/index.html?config=r4", "_blank", "width=1040,height=740");
+      if (!picker) {
+        errorLine.textContent = "Patient window blocked. Use the name search above or the original list.";
+        return;
+      }
+      statusLine.textContent = "Select one patient in the new window and press OK.";
+      closedTimer = setInterval(() => {
+        if (picker.closed) {
+          clearInterval(closedTimer);
+          picker = null;
+          statusLine.textContent = "";
+        }
+      }, 500);
+    };
+
+    // Accept just the selected ID from this exact browser window. Cancel leaves the chooser open.
+    window.addEventListener("message", event => {
+      if (!picker || event.source !== picker || event.origin !== pickerOrigin) return;
+      const message = event.data;
+      if (message?.type === "ready") {
+        picker.postMessage({ type: "config", data: { submitStrategy: "manual", outputMode: "id-list" } }, pickerOrigin);
+      } else if (message?.type === "result" || message?.type === "close") {
+        clearInterval(closedTimer);
+        picker.close();
+        picker = null;
+        statusLine.textContent = "";
+        if (message.type === "close") return;
+        if (validId(message.data)) authorize(message.data);
+        else errorLine.textContent = "Please select just one patient.";
+      }
     });
+
+    // A standalone launch uses type 3. An ID in slot 2 skips only the short login list
+    // (slot 5). The SMART server still controls approval and the authorized patient.
+    async function authorize(id = "") {
+      searchRequest?.abort();
+      clearInterval(closedTimer);
+      picker?.close();
+      picker = null;
+      errorLine.textContent = "";
+      statusLine.textContent = "Starting sign-in…";
+      for (const button of document.querySelectorAll("button")) button.disabled = true;
+      try {
+        const launchOptions = [3, id, "", "AUTO", id ? 1 : 0, 0, 0, "", "", "", "", "", "", "", 0, 1, ""];
+        const sandboxIss = "https://launch.smarthealthit.org/v/r4/sim/"
+          + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
+          + "/fhir";
+        // Discover SMART endpoints and redirect with our public client ID and read-only scopes.
+        await FHIR.oauth2.authorize({
+          clientId: "my_web_app",
+          scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/MedicationStatement.read patient/Immunization.read patient/Observation.read patient/Encounter.read",
+          redirectUri: "index.html",
+          iss: new URLSearchParams(location.search).get("iss") || sandboxIss
+        });
+      } catch {
+        statusLine.textContent = "";
+        errorLine.textContent = "Couldn’t start sign-in. Please try again.";
+        for (const button of document.querySelectorAll("button")) button.disabled = false;
+      }
+    }
+
+    document.getElementById("original").onclick = () => authorize();
+    if (new URLSearchParams(location.search).get("iss")) authorize();
   </script>
 </body>
 </html>
