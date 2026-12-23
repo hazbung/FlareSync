@@ -9,6 +9,11 @@
   <style>
     select, input { font:inherit; max-width:100%; }
     meter { width:6rem; vertical-align:middle; }
+    #months { list-style:none; padding:0; }
+    #months li { margin:1rem 0; }
+    #months b { display:block; }
+    .track { display:block; height:.8rem; background:#e6ebef; border-radius:.3rem; overflow:hidden; }
+    .track span { display:block; height:100%; background:#08796d; }
     #history { overflow-wrap:anywhere; }
     details { border-top:1px solid #dde6eb; padding:.8rem 0; }
     summary { cursor:pointer; font-weight:600; }
@@ -101,6 +106,14 @@
           <label><input id="flare" type="checkbox"> I consider this a flare</label>
           <button>Add entry</button>
         </form>
+        <h3>My flare summary</h3>
+        <p id="flare-summary" role="status">Mark an entry as a flare to see your summary here.</p>
+        <small>Each date counts once, even if you log several symptoms. A flare can last more than one day. Only entries on this page count.</small>
+        <div id="monthly" hidden>
+          <h3>Flare days by month</h3>
+          <small>Bars count days marked as a flare on a scale of 0–31. Only months with entries appear. Unlogged days are unknown.</small>
+          <ul id="months"></ul>
+        </div>
         <h3>Reported severity over time</h3>
         <p id="log-status" role="status">No entries yet.</p>
         <ol id="entries"></ol>
@@ -114,7 +127,8 @@
         <details><summary>Immunizations</summary><div id="Immunization">Loading…</div></details>
       </section>
       <section>
-        <h2>Share my summary</h2>
+        <h2>Share my health record</h2>
+        <p>Your practice symptom log and flare summary stay on this page. They aren’t included in the link.</p>
         <p>This demo encrypts your International Patient Summary and uploads it to a public demo service. It includes the full patient and history records and latest matching observations, including fields beyond what’s shown here.</p>
         <p>Anyone with the SMART Health Link or QR code can read the summary. Signing out won’t revoke it.</p>
         <label><input type="checkbox" id="confirm" disabled> I confirm this is synthetic sandbox data and agree to upload it.</label>
@@ -358,13 +372,14 @@
     };
 
     // Encrypt and upload only on demand. Keep access links out of error messages.
+    let shareFailure;
     field("share").onclick = async function () {
       this.disabled = field("confirm").disabled = true;
       try {
         await createHealthLink(summary);
       } catch {
         field("share-status").textContent = field("share-link").value
-          ? "The QR code failed. Copy the link below." : "Couldn’t create a link. Please try again later.";
+          ? "The QR code failed. Copy the link below." : shareFailure;
         if (!field("share-link").value) this.disabled = field("confirm").disabled = false;
       }
     };
@@ -411,7 +426,9 @@
     async function createHealthLink(data) {
       var status = document.getElementById("share-status");
       status.textContent = "Encrypting the summary…";
+      shareFailure = "The encryption library couldn’t load. Check access to cdn.jsdelivr.net.";
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      shareFailure = "The browser couldn’t prepare or encrypt the summary. No upload was attempted.";
       var bundle = ipsBundle(data);
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
       var key = base64url(keyBytes);
@@ -420,13 +437,18 @@
         .encrypt(keyBytes);
 
       status.textContent = "Hosting the encrypted file…";
+      shareFailure = "Couldn’t reach the demo link service at api.vaxx.link. Check your connection or try later.";
       var created = await fetch("https://api.vaxx.link/api/shl", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "{}"
       });
-      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
+      shareFailure = created.ok ? "The demo service returned an invalid link response."
+        : "The demo service couldn’t create a link (HTTP " + created.status + ").";
+      if (!created.ok) throw new Error(shareFailure);
       var shl = await created.json();
+      if (!shl?.id || !shl.managementToken) throw new Error(shareFailure);
+      shareFailure = "The link service responded, but the encrypted upload couldn’t be confirmed.";
       var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
         method: "POST",
         headers: {
@@ -435,7 +457,12 @@
         },
         body: token
       });
-      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+      if (!uploaded.ok) {
+        shareFailure = uploaded.status === 413 ? "The encrypted summary is too large for the demo service (HTTP 413)."
+          : "The demo service rejected the encrypted file (HTTP " + uploaded.status + ").";
+        throw new Error(shareFailure);
+      }
+      shareFailure = "The file uploaded, but the browser couldn’t display its link.";
 
       var payload = {
         url: "https://api.vaxx.link/api/shl/" + shl.id,
@@ -491,12 +518,62 @@
     const today = new Date();
     field("day").max = field("day").value = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
       .toISOString().slice(0, 10);
+    // Group the dated reports by month. Count each logged date once, even with multiple symptoms.
+    function drawMonths() {
+      const months = new Map();
+      for (const report of reports) {
+        const key = report.day.slice(0, 7);
+        if (!months.has(key)) months.set(key, { logged: new Set(), flares: new Set() });
+        const month = months.get(key);
+        month.logged.add(report.day);
+        if (report.flare) month.flares.add(report.day);
+      }
+      field("months").replaceChildren();
+      for (const [key, month] of months) {
+        const row = document.createElement("li");
+        const title = document.createElement("b");
+        title.textContent = new Date(key + "-01").toLocaleDateString("en-US",
+          { month: "long", year: "numeric", timeZone: "UTC" });
+        const track = document.createElement("span");
+        track.className = "track";
+        track.setAttribute("aria-hidden", "true");
+        const bar = document.createElement("span");
+        const count = month.flares.size;
+        bar.style.width = (100 * count / 31) + "%";
+        track.append(bar);
+        row.append(title, count + (count === 1 ? " flare day" : " flare days") +
+          " · " + month.logged.size + (month.logged.size === 1 ? " day logged" : " days logged"), track);
+        field("months").append(row);
+      }
+      field("monthly").hidden = !months.size;
+    }
+
+    // Count only checked reports and distinct calendar days. Never infer episodes from a score.
+    function summarizeFlares() {
+      const days = new Set();
+      let count = 0;
+      let total = 0;
+      for (const report of reports) {
+        if (!report.flare) continue;
+        days.add(report.day);
+        count++;
+        total += report.score;
+      }
+      field("flare-summary").textContent = count
+        ? "Flare entries: " + count + " · Days with a flare: " + days.size +
+          " · Average severity per flare entry: " + (total / count).toFixed(1) + "/10"
+        : "No entries marked as a flare on this page.";
+    }
+
+    // Add a symptom, then refresh the flare totals and dated list.
     field("journal").onsubmit = function (event) {
       event.preventDefault();
       reports.push({ day: field("day").value, symptom: field("symptom").value,
         score: field("score").valueAsNumber, flare: field("flare").checked });
       // Sort by calendar date so earlier entries appear first.
       reports.sort((a, b) => a.day.localeCompare(b.day));
+      summarizeFlares();
+      drawMonths();
       field("entries").replaceChildren();
       for (const report of reports) {
         const row = document.createElement("li");
