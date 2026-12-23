@@ -53,7 +53,6 @@
     :focus-visible { outline:3px solid var(--plum); outline-offset:3px; }
     [tabindex="-1"]:focus { outline:none; }
     #error { overflow-wrap:anywhere; }
-    #signed-out .primary { margin-right:var(--space); }
     #identity { background:var(--lilac); border:0; border-left:6px solid var(--lavender); box-shadow:none; }
     #identity dl { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sm) var(--lg); }
     #identity div:first-child { flex:1 1 18rem; }
@@ -125,7 +124,6 @@
       <h2>Access your record</h2>
       <p>Sign in to view your details and recent results.</p>
       <a class="primary" href="./launch.html">Sign in</a>
-      <a href="./health.html">Health check</a>
     </section>
     <section id="identity" aria-label="Patient details" hidden>
 
@@ -355,7 +353,9 @@
         const patient = await client.patient.read();
         summary.patient = patient;
         field("name").textContent = formatName(patient);
-        field("gender").textContent = patient.gender || missing;
+        // Capitalize the FHIR gender code for display while keeping the original record intact.
+        const gender = patient.gender;
+        field("gender").textContent = gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : missing;
         field("birth").textContent = displayDate(patient.birthDate) || missing;
         field("age").textContent = formatAge(patient.birthDate);
         field("status").textContent = "";
