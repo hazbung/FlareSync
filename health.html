@@ -3,13 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Health Check | SMART Patient App</title>
+  <title>Health Check | FlareSync</title>
+  <style>
+    @font-face { font-family:"DM Sans"; font-weight:100 900; font-display:swap; src:url("https://cdn.jsdelivr.net/npm/@fontsource-variable/dm-sans@5/files/dm-sans-latin-wght-normal.woff2") format("woff2"); }
+    @font-face { font-family:"Playfair Display"; font-weight:600; font-display:swap; src:url("https://cdn.jsdelivr.net/npm/@fontsource/playfair-display@5/files/playfair-display-latin-600-normal.woff2") format("woff2"); }
+
+    /* Flare to Glow global tokens. Keep this inline block identical across static pages. */
+    :root {
+      --lavender:#A99BBE; --plum:#625473; --cream:#FAF7F2; --lilac:#EDE7F3;
+      --white:#FFFFFF; --rose:#D5A3A8; --sage:#A8B9A3; --amber:#DDB580; --ink:#38343D;
+      --muted:#605967; --border:#E6E0E6; --hover:#50425F;
+      --body:"DM Sans",system-ui,sans-serif; --display:"Playfair Display",Georgia,serif;
+      --small:.9375rem; --normal:1rem; --medium:1.2rem; --large:1.5rem;
+      --title:clamp(1.65rem,4vw,2.15rem); --number:clamp(1.6rem,4vw,2.25rem);
+      --regular:400; --bold:600; --strong:700; --leading:1.55; --compact:1.24; --tracking:-.025em;
+      --xs:.25rem; --sm:.5rem; --md:.75rem; --space:1rem; --lg:1.25rem; --xl:1.5rem; --xxl:2rem;
+      --gutter:clamp(.875rem,3vw,2rem); --pad:clamp(1rem,2vw,1.5rem);
+      --control:12px; --card:16px; --touch:2.875rem; --shadow:0 3px 12px rgb(56 52 61 / .035);
+    }
+    * { box-sizing:border-box; }
+    [hidden] { display:none!important; }
+    body { margin:0; background:var(--cream); color:var(--ink); font:var(--regular) var(--normal)/var(--leading) var(--body); overflow-wrap:anywhere; }
+    main,header nav { max-width:72rem; margin:auto; padding:0 var(--gutter); }
+    main { padding-block:var(--xl) var(--xxl); }
+    header { background:var(--white); border-bottom:3px solid var(--lavender); }
+    header nav,.row,.brand { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--sm); }
+    header nav { padding-block:var(--md); }
+    .brand { color:var(--plum); font:var(--bold) var(--large)/var(--compact) var(--display); letter-spacing:var(--tracking); }
+    .brand svg { background:var(--lilac); padding:var(--xs); border-radius:var(--control); width:2.5rem; height:2.5rem; }
+    svg { flex-shrink:0; vertical-align:middle; }
+    h1,h2,h3,p,dl,dd { margin:0; }
+    h1,h2,h3 { letter-spacing:var(--tracking); line-height:var(--compact); }
+    h1 { font:var(--bold) var(--title)/var(--compact) var(--display); margin-bottom:var(--space); }
+    h2 { font-size:var(--large); }
+    h3 { font-size:var(--medium); }
+    p,small,dt { color:var(--muted); }
+    small,dt { font-size:var(--small); }
+    p:not(:empty) { margin-block:var(--md); }
+    section,#metrics div { border-radius:var(--card); border:1px solid var(--border); background:var(--white); min-width:0; padding:var(--pad); box-shadow:var(--shadow); }
+    .standalone, #signed-out { max-width:36rem; margin:var(--xxl) auto; }
+    button,input,select,textarea { font:inherit; color:inherit; max-width:100%; accent-color:var(--plum); }
+    button,a,summary { min-height:var(--touch); cursor:pointer; font-weight:var(--bold); }
+    a,button { display:inline-flex; align-items:center; justify-content:center; gap:var(--sm); color:var(--plum); text-underline-offset:var(--xs); }
+    button,.primary { border:0; border-radius:var(--control); background:var(--plum); color:var(--white); padding:var(--md) var(--lg); text-decoration:none; }
+    button:hover,.primary:hover { background:var(--hover); }
+    button:disabled { background:var(--lilac); color:var(--muted); cursor:default; }
+    :focus-visible { outline:3px solid var(--plum); outline-offset:3px; }
+    [tabindex="-1"]:focus { outline:none; }
+    #error { overflow-wrap:anywhere; }
+  </style>
 </head>
 <body>
-  <main>
+  <header><nav aria-label="FlareSync"><strong class="brand"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17h20M6 17a6 6 0 0112 0M12 3v4M4 7l2 2M20 7l-2 2M6 21h12"/></svg>FlareSync</strong></nav></header>
+  <main><section class="standalone">
     <h1>Health Check</h1>
-    <p>OK. Static hosting is working and I am awesome.</p>
+    <p>FlareSync is online. This check confirms the site is available.</p>
     <p><a href="./">Back to the app</a></p>
-  </main>
+  </section></main>
 </body>
 </html>
