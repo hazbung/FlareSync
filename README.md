@@ -15,16 +15,16 @@ FlareSync is a patient-facing SMART on FHIR app for people living with autoimmun
 | Launch mode | Patient standalone, sandbox launch type `3` |
 | Settings to enter | None. The launch page provides the sandbox configuration. |
 
-1. Open the launch URL and select **Open patient list**. On **Patient Login**, select a synthetic patient and continue. Alternatively, expand **Search by name**, enter a first or last name, select **Search** and choose a matching row. This skips the short dropdown.
+1. Open the launch URL and select **Open patient list**. On **Patient Login**, choose a synthetic patient in the dropdown and select **Login** if prompted. Alternatively, expand **Search by name**, enter a first or last name, select **Search** and choose a matching row. This skips the short dropdown.
 2. Review the permissions on **Authorize App Launch** and select **Approve**.
 3. The browser returns to **My health record** in the same tab. Check the patient name, birth date and **Patient ID**. You should see **Overview**, **Symptom log**, **Medications**, **Health record**, **Share** and a **Sign out** link.
-4. Try the example below, then follow [Requirement 6](#requirement-6-kill-the-clipboard) to share a summary.
+4. **Quick check.** Open **Symptom log**, choose **Joint pain**, set severity to **6/10**, check **I consider this a flare** and select **Add entry**. The app returns to **Overview**. Look for **Joint pain** with a **Flare** label and **6/10** under **Symptom history**. No upload is needed.
 
 If sign-in fails, close the tab and start again from the launch URL. The hosting check confirms that GitHub Pages is serving the site. It does not test sign-in or sharing.
 
 ### Try a sample visit
 
-Start with an empty journal. In **Symptom log**, enter each row separately and select **Add entry**. Choose **Other** for the third entry and type the description.
+For a longer test, start with an empty journal. If you already did the quick check, sign out and back in with browser saving off, or use a different synthetic patient with an empty journal. In **Symptom log**, enter each row separately and select **Add entry**. Choose **Other** for the third entry and type the description.
 
 | Date | Symptom | Severity | Mark as a flare? |
 | --- | --- | --- | --- |
@@ -79,9 +79,9 @@ Medication searches request linked medications via `_include` and prescription o
 | Client ID | `my_web_app` is a public identifier. The browser app has no client secret. |
 | Redirect URI | `index.html` resolves to https://hazbung.github.io/FlareSync/index.html on this deployment. |
 | Authorization | `FHIR.oauth2.authorize()` starts the authorization code flow. The library manages state and uses PKCE when the server advertises S256 support. |
-| Return to the app | `FHIR.oauth2.ready()` completes the code exchange and returns a client. The client sends the access token with authorized FHIR requests. |
+| Return to the app | `FHIR.oauth2.ready()` uses the saved state to resume sign-in and exchanges the authorization code at the token endpoint, including the PKCE verifier when used. The returned client sends the temporary access token in the `Authorization` header as a bearer token on FHIR requests. |
 
-**Requested scopes.** `launch/patient` requests patient context. `openid` and `fhirUser` request identity information. Each patient read scope corresponds to a resource in Requirement 2.
+**Requested scopes.** `launch/patient` requests patient context. `openid` and `fhirUser` request identity information. Each `patient/Resource.read` scope requests read access to that resource for the authorized patient. For example, `patient/Encounter.read` lets the app retrieve that patient's visit history. No FHIR write permissions are requested.
 
 ```text
 launch/patient openid fhirUser
@@ -122,6 +122,7 @@ sequenceDiagram
 ## Requirement 4. Accurate and understandable information
 
 - **Identity and missing data.** The app preserves supplied names, including titles and numeric endings. Patients with the same name and birthday can have different IDs. **None Recorded** means the app found no reportable allergy entries. It does not rule out an allergy. A failed request appears as unavailable.
+- **Partial records.** If the prescription request fails, **Prescription orders unavailable** appears and reported use can still be shown. **No matching results found** means the search returned no usable measurements for the requested codes. A failed results request instead says **We couldn’t load your results. Please try again later.**
 - **Flare tracking.** Each marked date counts once, even with several symptoms. Monthly bars scale to the largest monthly count in the selected period. Unlogged days are unknown. A possible trigger or medication entry does not establish a cause or treatment effect.
 - **Conditions and medications.** Onset and recorded dates can differ from diagnosis dates. The app labels a diagnosis date only when explicitly supplied. An order date does not establish when someone started taking a medication. Reported use and prescription orders remain separate.
 - **Visits and vaccinations.** Hospital and emergency visits use encounter class codes. Urgent care requires an explicit type label. **Upcoming** requires a recommendation marked due with a LOINC `30980-7` date of today or later. A recommendation does not mean an appointment is booked.
@@ -130,12 +131,12 @@ sequenceDiagram
 
 - **Synthetic data only.** The app is an educational prototype. It reads the sandbox record without creating, changing or deleting clinical resources. The separate sharing service receives an encrypted document only after confirmation.
 - **Browser storage.** By default the journal clears on refresh or sign-out. **Save entries in this browser** stores entries in local storage for the sandbox server and patient ID. Use the same browser profile and ID to return to them. Anyone with access to that profile may read them. Leave saving off on shared devices. Uncheck it to remove the saved copy.
-- **Credentials and recordings.** The SMART library manages authorization state in session storage. **Sign out** clears that tab's session storage. It does not erase an opted-in journal or revoke earlier links. Keep access tokens, authorization codes, live links and QR codes out of repositories, screenshots and public recordings.
+- **Credentials and recordings.** The sandbox handles sign-in. FlareSync stores no passwords in its code. The SMART library keeps authorization state and tokens in browser session storage, separate from the optional journal. **Sign out** clears that tab's session storage. It does not erase an opted-in journal or revoke earlier links. Keep passwords, tokens and authorization codes out of GitHub. For a public demo, hide the address bar during sign-in, close developer tools and blur the generated link and QR code.
 - **Limits.** Patient records vary in completeness. Sharing depends on a public demonstration service and a compatible viewer. FlareSync does not set a link expiration or passcode, and it provides no revocation control. Do not use it for real clinical care.
 
 ## Requirement 6. Kill the Clipboard
 
-A patient can bring a scannable summary to a visit instead of copying medications, allergies and recent symptoms onto another intake form. The recipient can open the summary in a viewer. This demonstration does not automatically import data into a clinician's EHR.
+This optional feature lets a patient bring a scannable summary to a visit instead of copying medications, allergies and recent symptoms onto another intake form. The recipient can open the summary in a viewer. This demonstration does not automatically import data into a clinician's EHR.
 
 1. In **Overview → Between visits**, choose the journal dates to share.
 2. Open **Share**. All available sections start checked. Clear **Select all available sections** to choose individually. Empty or unavailable sections are disabled. Every document includes the patient's name and birth date when recorded.
