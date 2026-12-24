@@ -162,10 +162,11 @@
     #treatment .records small { margin:0; }
     .med-dates { display:flex; flex-wrap:wrap; gap:0 var(--md); }
     @media(min-width:48rem) {
-      #treatment .records li { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 9rem; align-items:baseline; gap:var(--space); }
+      #treatment .records li { position:relative; display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 9rem; align-items:center; gap:var(--xs) var(--space); }
+      #treatment .record-line { min-height:var(--touch); align-items:center; }
       #treatment .records summary { justify-content:flex-end; }
       #treatment .records details[open] { grid-column:1/-1; }
-      #treatment .records details[open] summary { justify-content:flex-start; }
+      #treatment .records details[open] summary { position:absolute; top:var(--sm); right:0; }
     }
     #choices { min-width:0; margin-block:var(--lg); padding:0; border:0; }
     #choices legend { font-weight:var(--bold); margin-bottom:var(--sm); padding:0; }
@@ -634,6 +635,21 @@
     });
     const summary = {};
     const medicationNames = new Map();
+    const linkedNames = new Map();
+
+    // Use the display name in a FHIR reference or a matching record included by the authorized server.
+    function referenceLabel(ref) {
+      return ref?.display || linkedNames.get(ref?.reference) || "";
+    }
+
+    // Give each expandable row a label that also identifies the record to screen readers.
+    function disclosure(label, name) {
+      const details = element("details");
+      const heading = element("summary", label);
+      if (name) heading.append(element("span", " for " + name, "sr-only"));
+      details.append(heading);
+      return details;
+    }
     // Verify each record belongs to the selected patient before displaying or sharing it.
     function belongsTo(item, id) {
       const ref = (item.subject || item.patient)?.reference;
@@ -681,9 +697,15 @@
         const start = displayDate(item.period?.start), end = displayDate(item.period?.end);
         detailLine(row, "", start ? start + (end && end !== start ? " – " + end : "") : "Start date unknown");
         detailLine(row, "Reason ·", item.reasonCode?.map(codeText).filter(Boolean).join(", ") || item.reasonReference?.[0]?.display);
-        const staff = item.participant?.map(p => p.individual?.display).filter(Boolean);
-        detailLine(row, "Care team ·", staff?.join(", "));
-        detailLine(row, "Location ·", item.location?.[0]?.location?.display || item.serviceProvider?.display);
+        const staff = item.participant?.map(p => referenceLabel(p.individual)).filter(Boolean);
+        const details = disclosure("Visit details", start);
+        detailLine(details, "Care team ·", [...new Set(staff)].join(", "));
+        const location = item.location?.[0]?.location?.display;
+        const organization = referenceLabel(item.serviceProvider);
+        detailLine(details, "Location ·", location);
+        if (organization !== location) detailLine(details, "Facility ·", organization);
+        detailLine(details, "Discharge ·", codeText(item.hospitalization?.dischargeDisposition));
+        if (details.childElementCount > 1) row.append(details);
         return row;
       }
       const row = recordRow(codeText(item.vaccineCode || item.code), item.status || codeText(item.clinicalStatus));
@@ -693,7 +715,14 @@
         if (item.resourceType === "Condition") detailLine(row, "Diagnosed ·", displayDate(diagnosed(item)));
         detailLine(row, "Onset ·", displayDate(item.onsetDateTime || item.onsetPeriod?.start) || item.onsetString);
         detailLine(row, "Recorded ·", displayDate(item.recordedDate));
-        detailLine(row, "Verification ·", statusText(codeText(item.verificationStatus)));
+        const verification = codeText(item.verificationStatus);
+        if (item.resourceType === "AllergyIntolerance") {
+          detailLine(row, "Verification ·", statusText(verification));
+        } else if (verification && verification.toLowerCase() !== "confirmed" &&
+                   !item.verificationStatus?.coding?.some(c => c.code === "confirmed")) {
+          // Keep provisional or refuted diagnoses distinguishable from established conditions.
+          detailLine(row, "", statusText(verification));
+        }
       }
       return row;
     }
@@ -719,23 +748,31 @@
         detailLine(dates, "Planned start ·", displayDate(period.start));
         detailLine(dates, "Planned end ·", displayDate(period.end));
       }
-      const instructions = doses.map(d => d.text).filter(Boolean);
-      const reason = codeText(item.reasonCode?.[0]) || item.reasonReference?.[0]?.display;
-      const prescriber = item.requester?.display;
-      if (instructions.length || reason || prescriber) {
-        const details = element("details");
-        details.append(element("summary", "Details"));
-        detailLine(details, "Directions ·", instructions.join(" · "));
-        detailLine(details, "Reason ·", reason);
-        detailLine(details, "Ordered by ·", prescriber);
-        row.append(details);
+      const details = disclosure("Details", name);
+      detailLine(details, "Source ·", order ? "Prescription order" : "Reported medication use");
+      const author = referenceLabel(order ? item.requester : item.informationSource);
+      detailLine(details, order ? "Ordered by ·" : "Reported by ·", author);
+      const reasons = [...(item.reasonCode || []).map(codeText), ...(item.reasonReference || []).map(referenceLabel)];
+      detailLine(details, "Reason ·", [...new Set(reasons.filter(Boolean))].join(", "));
+      for (const dose of doses) {
+        detailLine(details, "Directions ·", dose.text || dose.patientInstruction);
+        detailLine(details, "Route ·", codeText(dose.route));
+        detailLine(details, "Timing ·", codeText(dose.timing?.code));
+        for (const part of dose.doseAndRate || []) {
+          const q = part.doseQuantity;
+          if (q?.value != null) detailLine(details, "Dose ·", (q.comparator || "") + q.value + " " + unit(q));
+        }
       }
+      detailLine(details, "Refills authorized ·", item.dispenseRequest?.numberOfRepeatsAllowed?.toString());
+      detailLine(details, "Status reason ·", order ? codeText(item.statusReason) : item.statusReason?.map(codeText).filter(Boolean).join(", "));
+      if (details.childElementCount === 2) details.append(element("small", "No further details recorded."));
+      row.append(details);
       return { row, name, active: item.status === "active",
         date: use?.start || item.effectiveDateTime || periods[0]?.start || item.authoredOn || use?.end || item.dateAsserted };
     }
 
     // Combine available medication sources. Keep active first and sort each group by date.
-    async function loadMedications(client) {
+    async function loadMedications(client, conditionsReady) {
       const included = medicationNames;
       const [orders, statements] = await Promise.allSettled([
         readRecords(client, "MedicationRequest", included), readRecords(client, "MedicationStatement", included)
@@ -745,6 +782,11 @@
       else errors.push("Prescription orders unavailable.");
       if (statements.status === "fulfilled") summary.MedicationStatement = statements.value;
       else errors.push("Reported use unavailable.");
+      // Resolve only explicit reason references to this patient's previously filtered diagnoses.
+      await conditionsReady;
+      for (const condition of summary.Condition || []) {
+        if (condition.id) linkedNames.set("Condition/" + condition.id, codeText(condition.code));
+      }
       const meds = [...(orders.value || []), ...(statements.value || [])].map(item => medication(item, included));
       offerMedications(meds);
       meds.sort((a, b) => Number(b.active) - Number(a.active) || timestamp(b.date) - timestamp(a.date));
@@ -766,18 +808,27 @@
     async function readRecords(client, type, included) {
       const path = type + "?patient=" + encodeURIComponent(client.patient.id);
       const options = { flat: true, pageLimit: 0 };
+      // Ask for linked names in the same patient search. Fall back if the server limits includes.
+      const medication = "&_include=" + type + ":medication";
+      const extra = type === "Encounter" ? "&_include=Encounter:participant&_include=Encounter:service-provider"
+        : type === "MedicationRequest" ? medication + "&_include=MedicationRequest:requester"
+        : included ? medication : "";
       let rows;
-      if (included) {
-        // Try to resolve medication names in the same patient query. Retry without optional includes.
-        try {
-          rows = await client.request(path + "&_include=" + type + ":medication", options);
-        } catch {
-          rows = await client.request(path, options);
-        }
-        for (const item of rows) {
-          if (item.resourceType === "Medication" && item.id) included.set("Medication/" + item.id, codeText(item.code));
-        }
-      } else rows = await client.request(path, options);
+      try {
+        rows = await client.request(path + extra, options);
+      } catch (error) {
+        if (!extra) throw error;
+        if (type === "MedicationRequest") {
+          try { rows = await client.request(path + medication, options); }
+          catch { rows = await client.request(path, options); }
+        } else rows = await client.request(path, options);
+      }
+      for (const item of rows) {
+        if (!item.id) continue;
+        if (item.resourceType === "Medication") included?.set("Medication/" + item.id, codeText(item.code));
+        if (item.resourceType === "Practitioner") linkedNames.set("Practitioner/" + item.id, patientName(item));
+        if (item.resourceType === "Organization") linkedNames.set("Organization/" + item.id, item.name);
+      }
       return rows.filter(item => item.resourceType === type && belongsTo(item, client.patient.id) &&
         item.status !== "entered-in-error" && !item.verificationStatus?.coding?.some(c => c.code === "entered-in-error"));
     }
@@ -792,7 +843,7 @@
           verification?.toLowerCase() !== "confirmed" && verification].filter(Boolean);
         return flags.length ? name + " (" + flags.join(", ") + ")" : name;
       });
-      field("allergy-names").textContent = names.length ? [...new Set(names)].join(" · ") : "No records returned";
+      field("allergy-names").textContent = names.length ? [...new Set(names)].join(" · ") : "None Recorded";
     }
 
     // Filter using the condition's clinical status, never its age or chart date.
@@ -874,7 +925,7 @@
         if (type === "Condition") return showConditions(records);
         showAllergies(records);
         if (records.length) pageRows(box, records.map(historyRow), "records");
-        else box.textContent = "No records returned.";
+        else box.textContent = "None Recorded";
       } catch {
         delete summary[type];
         if (type === "AllergyIntolerance") field("allergy-names").textContent = "Unavailable";
@@ -885,8 +936,9 @@
     // A failed search disables only its own sharing option, so other sections can still be used.
     async function prepareSummary(client) {
       field("history").hidden = false;
-      await Promise.allSettled([loadResults(client), loadMedications(client), loadVaccinations(client),
-        ...["Encounter", "Condition", "AllergyIntolerance"].map(type => loadHistory(client, type))]);
+      const conditionsReady = loadHistory(client, "Condition");
+      await Promise.allSettled([loadResults(client), loadMedications(client, conditionsReady), loadVaccinations(client),
+        conditionsReady, loadHistory(client, "Encounter"), loadHistory(client, "AllergyIntolerance")]);
       if (!summary.Observation) field("message").textContent = "We couldn’t load your results. Please try again later.";
       if (new URL(client.state.serverUrl).origin === "https://launch.smarthealthit.org") {
         sharingReady = true;
@@ -906,6 +958,8 @@
     ];
     let sharingReady = false, uploading = false, shareFailure;
     const allChoice = field("select-all");
+    // Default to available sections. Preserve opt-outs across date changes, even if a section temporarily empties.
+    const excludedSections = new Set();
 
     // Rebuild available choices when the patient changes the visit interval or adds an entry.
     function configureSharing() {
@@ -928,9 +982,11 @@
           note = field("interval").textContent.split(" · ")[0] + " · " + description;
         }
         input.disabled = !items?.length;
+        input.checked = !input.disabled && !excludedSections.has(key);
         const label = element("label");
         const caption = element("span", title);
-        caption.append(element("small", !items ? "Unavailable" : !items.length ? "No entries" : note));
+        const emptyLabel = key === "AllergyIntolerance" ? "None Recorded" : "No entries";
+        caption.append(element("small", !items ? "Unavailable" : !items.length ? emptyLabel : note));
         label.append(input, caption);
         options.append(label);
       }
@@ -965,8 +1021,13 @@
 
     field("choices").onchange = event => {
       if (event.target === allChoice) {
-        for (const input of field("options").querySelectorAll("input")) input.checked = !input.disabled && allChoice.checked;
-      }
+        excludedSections.clear();
+        for (const input of field("options").querySelectorAll("input")) {
+          input.checked = !input.disabled && allChoice.checked;
+          if (!allChoice.checked) excludedSections.add(input.value);
+        }
+      } else if (event.target.checked) excludedSections.delete(event.target.value);
+      else excludedSections.add(event.target.value);
       updateSelection();
     };
     field("confirm").onchange = () => {
