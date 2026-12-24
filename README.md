@@ -1,63 +1,170 @@
 # FlareSync
 
-FlareSync is a patient-facing SMART on FHIR project for people tracking autoimmune symptoms. It brings a personal symptom journal and monthly flare chart together with a read-only health record.
+FlareSync is a patient-facing SMART on FHIR app for people living with autoimmune conditions. At a follow-up visit, it helps patients answer **“What happened between appointments?”** Patients can log symptoms as they happen, review patterns alongside their health record and share a summary with their care team.
 
-## Demonstration and privacy
+**[Launch FlareSync](https://hazbung.github.io/FlareSync/launch.html)** · [GitHub repository](https://github.com/hazbung/FlareSync) · [Hosting check](https://hazbung.github.io/FlareSync/health.html)
 
-Use **only synthetic sandbox patients and made-up symptom entries**. This educational app is for testing. Never enter, upload or record real personal health information.
+> **Educational demo.** Use only synthetic SMART sandbox patients and fictional symptom entries. Never enter, upload or record real patient information.
 
-1. [Launch FlareSync](https://hazbung.github.io/FlareSync/launch.html) in a browser. Choose **Open patient list**, select one patient in the SMART Patient Login dropdown and approve access. If the patient you need is missing, use **Search by name** on the FlareSync sign-in page. Enter a first or last name and select the matching row to start authorization in the same tab.
-2. Check the name, birth date and **Patient ID**. The sandbox can have several IDs for the same name and birthday. Return to the same ID to see the same saved journal.
-3. Under **Symptom log**, try an example such as fatigue rated 4 out of 10. Select the flare checkbox only when you want to count that entry as a flare. **Overview** counts each marked date once.
-4. Review **Medications** and **Health record**. Availability depends on the selected record and permissions. Some patients have no matching results.
-5. **Share** is optional. Only use it with synthetic records. The encrypted summary goes to a public demo server. Check only the sections you want to share, then confirm the upload. Anyone with the link or QR code can access the summary, even after sign-out. Keep both out of public recordings.
+## Launch instructions
 
-**Browser storage.** Saving is optional. Leave it off on a shared or work computer. By default entries disappear on refresh or sign-out. If enabled, entries including optional medication names, triggers and care selections stay in this browser profile under the server and patient ID. Both built-in sign-in paths use the same journal for a given ID. Anyone with access to that profile may read them. Uncheck **Save entries in this browser** to delete the saved copy. The app never writes journal entries to the FHIR server.
+| Item | Setting |
+| --- | --- |
+| First URL to open | https://hazbung.github.io/FlareSync/launch.html |
+| Sandbox | [SMART Health IT R4](https://launch.smarthealthit.org/) |
+| Launch mode | Patient standalone, sandbox launch type `3` |
+| Settings to enter | None. The launch page provides the sandbox configuration. |
 
-**Names and IDs.** FlareSync uses the official FHIR name when available, keeping supplied titles and numeric endings. The public sample directory can contain duplicate names and birth dates. The app checks that the Patient resource ID matches the authorized ID and uses that ID for clinical queries. No patient is preselected.
+1. Open the launch URL and select **Open patient list**. On **Patient Login**, choose a synthetic patient in the dropdown and select **Login** if prompted. Alternatively, expand **Search by name**, enter a first or last name, select **Search** and choose a matching row. This skips the short dropdown.
+2. Review the permissions on **Authorize App Launch** and select **Approve**.
+3. The browser returns to **My health record** in the same tab. Check the patient name, birth date and **Patient ID**. You should see **Overview**, **Symptom log**, **Medications**, **Health record**, **Share** and a **Sign out** link.
+4. **Quick check.** Open **Symptom log**, choose **Joint pain**, set severity to **6/10**, check **I consider this a flare** and select **Add entry**. The app returns to **Overview**. Look for **Joint pain** with a **Flare** label and **6/10** under **Symptom history**. No upload is needed.
 
-## Between visits
+If sign-in fails, close the tab and start again from the launch URL. The hosting check confirms that GitHub Pages is serving the site. It does not test sign-in or sharing.
 
-- Under **Symptom log**, choose today or a past date. Select **Other** to describe a symptom in your own words (up to 180 characters). Marking a flare reveals **Possible trigger**, including **Unknown**. Optionally log care received and a medication taken for this symptom. Select a medication or enter its name if missing. These are patient observations and do not establish cause or treatment efficacy.
-- In **Overview → Between visits**, set either or both dates to filter the totals, monthly chart and entries. Dates are inclusive. **All dates** restores the full view. Adding an entry resets the range. **Print visit summary** uses the browser print dialog and includes the displayed patient identity and selected journal entries. It uses a compact table including the allergy banner and any logged medications. Keep the printout private.
-- **Medications** shows prescription orders and reported use as separate records. Active records appear first. Use the status menu for completed, stopped and other records. Ordered, planned course dates and reported use periods have separate labels. A prescription alone cannot establish actual use. Every medication has **Details**. Expand an entry to see the recorded directions, reason and ordering clinician when available. The app never infers a dose from the medication name or treats the person reporting use as the prescriber. The full-width list shows five medications at a time. The response question and panel have been removed. Earlier saved entries still load.
-- **Health record** shows dated results, visits, conditions, allergies and immunizations. Select a result with multiple measurements to review history. **See more** adds five rows at a time. Hospital and emergency visits use encounter class codes. Urgent care requires an explicit type label. Open **Visit details** for the care team, facility and discharge information when recorded. Journal entries stay separate from chart visits.
-- A condition's onset and recorded dates may differ from the date it was diagnosed. The app labels a diagnosis date only when an explicit diagnosis-date extension is supplied. Missing dates are left out.
-- **Allergies** appear beside the patient details. “None Recorded” means the server returned an empty list. An unavailable record cannot establish the absence of allergies.
-- Filter **Medical conditions** by Active, Resolved or Other statuses. Active includes recurrence and relapse. Filter **Vaccinations** by Completed, Upcoming or Not given. Upcoming displays explicit due dates from ImmunizationRecommendation (LOINC 30980-7, forecast status due, today or later). These are recommendations, not booked appointments. The app does not calculate vaccine schedules.
+### Try a sample visit
 
-## Sharing a selected summary
+For a longer test, start with an empty journal. If you already did the quick check, sign out and back in with browser saving off, or use a different synthetic patient with an empty journal. In **Symptom log**, enter each row separately and select **Add entry**. Choose **Other** for the third entry and type the description.
 
-1. Set dates in **Overview → Between visits** if you want to narrow the personal log. Date and status filters on other screens do not restrict clinical sections.
-2. Open **Share**. All available sections start checked. Uncheck anything you want to exclude, or clear **Select all available sections** and choose individual sections. Changing dates preserves your exclusions. Upload consent always requires a separate confirmation. An unavailable or empty section cannot be selected. The document always identifies the patient by name and birth date when recorded.
-3. **Between visits** includes counts and the selected dates’ journal entries, including custom symptom descriptions, as patient-reported text in the FHIR document. The medication field requires **Medications** too. Text entered in a symptom description is included as written. **Medications** includes all available orders and reported use, including inactive records. **Visits** includes visit types, dates and statuses. **Recent results** includes the latest observation per requested code. **Vaccinations** excludes forecasts. Section selection controls categories of records, not every word in their clinical descriptions.
-4. Review your selection and confirm upload. The QR code opens the same encrypted SMART Health Link as the text link. Different viewer apps may present FHIR narratives differently. Changing the selection clears the displayed output and requires fresh consent. Previously created links remain usable.
-5. For a printout instead, use **Overview → Between visits → Print visit summary**. Printing doesn't upload a document or create a link.
+| Date | Symptom | Severity | Mark as a flare? |
+| --- | --- | --- | --- |
+| Yesterday | Joint pain | 6/10 | Yes |
+| Yesterday | Fatigue | 4/10 | Yes |
+| Today | Tingling in my fingers | 3/10 | No |
 
-## Files
+In **Overview**, expect **1 flare day**, **5.0/10 average flare severity** and **3 symptom entries**. Both entries marked as flares occurred on the same date. The average uses only entries marked as flares. In **Between visits**, set both dates to today to see just the third entry. Choose **All dates** to restore the full example.
+
+## Requirement 1. Working app and clear purpose
+
+Patients may remember how they feel today but have trouble recalling when a flare started, how severe it was or whether they sought urgent care. FlareSync helps them bring dated examples to an appointment.
+
+- **Symptom log** records a symptom, date and severity from 0 to 10. **Other** accepts up to 180 characters. Marking a flare reveals an optional possible trigger, including **Unknown**. Patients can also record care received and a medication taken.
+- **Overview** shows flare days by month, average flare severity and symptom history. **Between visits** filters the journal by an inclusive date range and offers a compact printout. Adding an entry resets the range.
+- **Medications** lists prescription orders and reported use, with active records first. Choose **All statuses** to include past records. Expand **Details** for recorded directions, reason and ordering clinician when available.
+- **Health record** shows result history, conditions, vaccinations and visits. Expand a result to compare earlier measurements or a visit to review available care team, facility and discharge information. Allergies appear in the patient banner.
+- **Share** lets patients choose which available sections to include in a SMART Health Link.
+
+**Changes from the starter app.** FlareSync keeps the patient standalone launch, demographics, observations and health link workflow. It adds patient search, a symptom journal, monthly charts, a visit date range, medication and clinical histories, section-by-section sharing and a printable visit summary.
+
+## Requirement 2. FHIR data retrieval and use
+
+The optional name search uses the public synthetic directory at `https://launch.smarthealthit.org/v/r4/fhir` before authorization. After sign-in, the app reads the authorized patient's record from the SMART issuer. In the GET requests below, `{id}` means `client.patient.id`.
+
+| FHIR R4 resource | GET request | Use in FlareSync |
+| --- | --- | --- |
+| Patient | `Patient?name={name}&_elements=id,name,birthDate&_count=25` | First page of directory matches. Enter more letters to narrow the search. |
+| Patient | `Patient/{id}` | Verify identity and display name, ID, gender, birth date and calculated age. |
+| AllergyIntolerance | `AllergyIntolerance?patient={id}` | Allergy banner and available status information. |
+| Condition | `Condition?patient={id}` | Clinical status, onset, recorded dates and explicitly linked medication reasons. |
+| MedicationRequest | `MedicationRequest?patient={id}` | Prescription orders, directions, requester and available course dates. |
+| MedicationStatement | `MedicationStatement?patient={id}` | Reported use, available directions and effective dates. |
+| Observation | `Observation?patient={id}&code={tokens}` | Dated height, blood pressure, HDL and LDL measurements. |
+| Encounter | `Encounter?patient={id}` | Visit dates, types, status, reasons and available visit details. |
+| Immunization | `Immunization?patient={id}` | Recorded vaccination history. |
+| ImmunizationRecommendation | `ImmunizationRecommendation?patient={id}` | Upcoming vaccine recommendations with an explicit due date. |
+
+**How records relate.** In [index.html](index.html), `openRecord()` checks that the returned Patient ID matches the authorized ID. `belongsTo()` checks each clinical record's `subject` or `patient` reference. `readRecords()` and `loadResults()` use the SMART client's `pageLimit: 0` to follow all available result pages. **See more** displays five additional rows at a time.
+
+Medication searches request linked medications via `_include` and prescription orders also request the requester. Encounter searches request participants and the service provider. The app uses returned Medication, Practitioner and Organization resources to display names. It retries with fewer or no includes if needed.
+
+**Observation codes.** The query combines comma-separated LOINC tokens such as `http://loinc.org|8302-2`. It requests height (`8302-2`), a blood pressure panel (`85354-9`), systolic and diastolic pressure (`8480-6`, `8462-4`), HDL (`2085-9`) and calculated LDL (`13457-7`). The journal comes from patient input and is kept separate from the clinical record.
+
+## Requirement 3. SMART workflow and settings
+
+| Component | Implementation |
+| --- | --- |
+| Library | `fhirclient.js` 3.0.1 from jsDelivr. |
+| Launch context | [launch.html](launch.html) builds `launchOptions` with type `3`. The patient ID starts blank for the dropdown or comes from the selected search result. SMART determines the authorized patient. |
+| Issuer and discovery | The default `iss` is `https://launch.smarthealthit.org/v/r4/sim/{encoded launchOptions}/fhir`. An explicit `iss` query parameter overrides it. The library discovers endpoints through SMART configuration. Use the default URL for this demo. |
+| Client ID | `my_web_app` is a public identifier. The browser app has no client secret. |
+| Redirect URI | `index.html` resolves to https://hazbung.github.io/FlareSync/index.html on this deployment. |
+| Authorization | `FHIR.oauth2.authorize()` starts the authorization code flow. The library manages state and uses PKCE when the server advertises S256 support. |
+| Return to the app | `FHIR.oauth2.ready()` uses the saved state to resume sign-in and exchanges the authorization code at the token endpoint, including the PKCE verifier when used. The returned client sends the temporary access token in the `Authorization` header as a bearer token on FHIR requests. |
+
+**Requested scopes.** `launch/patient` requests patient context. `openid` and `fhirUser` request identity information. Each `patient/Resource.read` scope requests read access to that resource for the authorized patient. For example, `patient/Encounter.read` lets the app retrieve that patient's visit history. No FHIR write permissions are requested.
+
+```text
+launch/patient openid fhirUser
+patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read
+patient/MedicationRequest.read patient/MedicationStatement.read
+patient/Immunization.read patient/ImmunizationRecommendation.read
+patient/Observation.read patient/Encounter.read
+```
+
+The server decides what access to grant. If a clinical request fails, the affected section can be unavailable while other sections still load.
+
+### Workflow diagram
+
+```mermaid
+sequenceDiagram
+    actor Patient
+    participant App as FlareSync in browser
+    participant SMART as SMART authorization server
+    participant FHIR as R4 sandbox
+    participant Host as Health Link demo service
+    Patient->>App: Open launch.html and choose a sign-in path
+    App->>SMART: Discover endpoints and request patient access
+    Patient->>SMART: Approve requested access
+    SMART-->>App: Redirect to index.html with code and state
+    App->>SMART: Exchange authorization code
+    SMART-->>App: Access token and patient context
+    App->>FHIR: Read patient and related records
+    FHIR-->>App: Patient and clinical resources
+    Patient->>App: Log symptoms and review the visit period
+    opt Patient selects sections and confirms upload
+        App->>App: Build and encrypt the selected FHIR document
+        App->>Host: Create a link and upload the encrypted file
+        Host-->>App: Confirm upload
+        App-->>Patient: Display viewer link and QR code
+    end
+```
+
+## Requirement 4. Accurate and understandable information
+
+- **Identity and missing data.** The app preserves supplied names, including titles and numeric endings. Patients with the same name and birthday can have different IDs. **None Recorded** means the app found no reportable allergy entries. It does not rule out an allergy. A failed request appears as unavailable.
+- **Partial records.** If the prescription request fails, **Prescription orders unavailable** appears and reported use can still be shown. **No matching results found** means the search returned no usable measurements for the requested codes. A failed results request instead says **We couldn’t load your results. Please try again later.**
+- **Flare tracking.** Each marked date counts once, even with several symptoms. Monthly bars scale to the largest monthly count in the selected period. Unlogged days are unknown. A possible trigger or medication entry does not establish a cause or treatment effect.
+- **Conditions and medications.** Onset and recorded dates can differ from diagnosis dates. The app labels a diagnosis date only when explicitly supplied. An order date does not establish when someone started taking a medication. Reported use and prescription orders remain separate.
+- **Visits and vaccinations.** Hospital and emergency visits use encounter class codes. Urgent care requires an explicit type label. **Upcoming** requires a recommendation marked due with a LOINC `30980-7` date of today or later. A recommendation does not mean an appointment is booked.
+
+## Requirement 5. Responsible development
+
+- **Synthetic data only.** The app is an educational prototype. It reads the sandbox record without creating, changing or deleting clinical resources. The separate sharing service receives an encrypted document only after confirmation.
+- **Browser storage.** By default the journal clears on refresh or sign-out. **Save entries in this browser** stores entries in local storage for the sandbox server and patient ID. Use the same browser profile and ID to return to them. Anyone with access to that profile may read them. Leave saving off on shared devices. Uncheck it to remove the saved copy.
+- **Credentials and recordings.** The sandbox handles sign-in. FlareSync stores no passwords in its code. The SMART library keeps authorization state and tokens in browser session storage, separate from the optional journal. **Sign out** clears that tab's session storage. It does not erase an opted-in journal or revoke earlier links. Keep passwords, tokens and authorization codes out of GitHub. For a public demo, hide the address bar during sign-in, close developer tools and blur the generated link and QR code.
+- **Limits.** Patient records vary in completeness. Sharing depends on a public demonstration service and a compatible viewer. FlareSync does not set a link expiration or passcode, and it provides no revocation control. Do not use it for real clinical care.
+
+## Requirement 6. Kill the Clipboard
+
+This optional feature lets a patient bring a scannable summary to a visit instead of copying medications, allergies and recent symptoms onto another intake form. The recipient can open the summary in a viewer. This demonstration does not automatically import data into a clinician's EHR.
+
+1. In **Overview → Between visits**, choose the journal dates to share.
+2. Open **Share**. All available sections start checked. Clear **Select all available sections** to choose individually. Empty or unavailable sections are disabled. Every document includes the patient's name and birth date when recorded.
+3. For a focused demonstration, select **Between visits** and **Medications** if available. Review the selections, confirm the encrypted upload and choose **Create health link**.
+4. Scan the QR code on a second device or open the copied link. Check that the viewer opens the intended patient's summary and displays the selected information. Viewers may render the patient-written section differently.
+5. To print a visit handout instead, choose **Overview → Between visits → Print visit summary**. Printing includes identity, allergies and journal entries for the selected dates, including logged medications. It does not upload a file or use the Share checkboxes.
+
+**What the link contains.** The journal section includes patient-reported symptoms, scores, flares, possible triggers and care for the selected period. The journal's medication field is included only when **Medications** is selected. Custom symptom text is shared as written. Clinical sections use all available statuses regardless of on-screen filters. Recent results include the latest observation per requested code. Vaccinations exclude forecasts. Visits include dates, types and statuses.
+
+**How it works.** In [index.html](index.html), `ipsBundle()` builds a FHIR document Bundle with a Composition, Patient and selected sections using International Patient Summary conventions. `journalSection()` adds a patient-reported narrative. The app builds the document locally without calling `Patient/$summary`. It does not validate full IPS profile conformance.
+
+`createHealthLink()` generates a fresh key in the browser and encrypts the document as a JWE using AES-256-GCM. It creates a link at `https://api.vaxx.link/api/shl` and uploads the encrypted file. `drawQr()` encodes the [viewer](https://viewer.tcpdev.org/) URL with the SMART Health Link in its fragment. The fragment carries the key. **Anyone with the URL or QR code can read the shared summary.** Changing the selection does not revoke an earlier link.
+
+## Project files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Displays the journal, chart and clinical record. Can create a SMART Health Link. |
-| `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
-| `health.html` | Static hosting smoke check. |
-| `.nojekyll` | Serves the files as-is on GitHub Pages. |
-| `README.md` | Publishing instructions and how to sign in. |
+| [launch.html](launch.html) | Patient selection, optional directory search and SMART authorization. |
+| [index.html](index.html) | OAuth callback, record retrieval, journal, charts, printing and sharing. |
+| [theme.css](theme.css) | Shared plum and blush screen theme. |
+| [health.html](health.html) | Static hosting check. |
+| [.nojekyll](.nojekyll) | Serves static files without Jekyll processing. |
+| [README.md](README.md) | Launch instructions, walkthrough and implementation notes. |
 
-## Publish and verify
+## Publishing a copy
 
-1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
-2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save.
-3. After deployment, open `launch.html` and sign in as a patient. The app opens `index.html` and shows the overview. **Create health link** encrypts the summary, hosts it on the public [SHL demo API](https://api.vaxx.link), and displays a QR code if the external service is available.
+Fork this repository and keep the files at the repository root, including `.nojekyll` and `theme.css`. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save. Once deployment succeeds, open `https://<owner>.github.io/<repo>/launch.html` and repeat the sample visit.
 
-| Page | Default GitHub Pages URL |
-| --- | --- |
-| App, after sign-in | `https://hazbung.github.io/FlareSync/` |
-| Health check | `https://hazbung.github.io/FlareSync/health.html` |
-| Patient sign-in | `https://hazbung.github.io/FlareSync/launch.html` |
+## References
 
-These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-
-## Patient sign-in
-
-`launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The optional search queries the public sandbox Patient directory before launch. The list button leaves the patient ID blank so SMART displays its usual dropdown. Choosing a name search result passes that patient's ID to the sandbox issuer and skips the dropdown. Both paths return to `index.html` in the same tab. The server handles consent. The public client requests `launch/patient openid fhirUser`, `patient/Patient.read` and patient read access for AllergyIntolerance, Condition, MedicationRequest, Immunization and Observation. It also requests `patient/Encounter.read` for visits, `patient/MedicationStatement.read` for reported medication use and `patient/ImmunizationRecommendation.read` for upcoming vaccination dates. The app requests linked medication, clinician and organization names using FHIR `_include` and can retry without it. It matches medication reasons only to explicit references to the authorized patient’s conditions. These extra display details stay out of the shared record. The server decides which scopes to grant. The sandbox does not implement `Patient/$summary`, so `index.html` builds a FHIR document in the browser using [International Patient Summary](https://hl7.org/fhir/uv/ips/) sections. Partial summaries omit unchecked sections. This demo does not validate full IPS profile conformance. **Create health link** encrypts that document and hosts it on the public [SHL demo API](https://api.vaxx.link), then builds a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) you can scan in the [viewer](https://viewer.tcpdev.org/). [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+[SMART App Launch](https://hl7.org/fhir/smart-app-launch/) · [FHIR R4](https://hl7.org/fhir/R4/) · [International Patient Summary](https://hl7.org/fhir/uv/ips/) · [SMART Health Links](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) · [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
