@@ -1,6 +1,6 @@
 # FlareSync
 
-FlareSync is a patient-facing SMART on FHIR app for people living with autoimmune conditions. At a follow-up visit, it helps patients answer **“What happened between appointments?”** Patients can log symptoms as they happen, review patterns alongside their health record and share a summary with their care team.
+FlareSync is a patient-facing SMART on FHIR app for people living with autoimmune conditions. In a 20- to 30-minute follow-up visit, it can be hard to fit weeks of symptoms into an answer to **“How are you feeling today?”** FlareSync gives patients and clinicians a fuller picture of **what happened between visits** so they can assess how well medications and other treatments are working.
 
 **[Launch FlareSync](https://hazbung.github.io/FlareSync/launch.html)** · [GitHub repository](https://github.com/hazbung/FlareSync) · [Hosting check](https://hazbung.github.io/FlareSync/health.html)
 
@@ -36,7 +36,9 @@ In **Overview**, expect **1 flare day**, **5.0/10 average flare severity** and *
 
 ## Requirement 1. Working app and clear purpose
 
-Patients may remember how they feel today but have trouble recalling when a flare started, how severe it was or whether they sought urgent care. FlareSync helps them bring dated examples to an appointment.
+A patient might honestly say, “I feel pretty good today,” even though joint pain made it hard to open a jar yesterday and fatigue disrupted several days last month. A visit focused on today’s symptoms can miss how often those difficult days happen and how much they affect daily life.
+
+Patients can record symptoms as they happen and bring a dated summary to their appointment. Together, the patient and clinician can review flare days and severity alongside medication history and care received. If the patient started a new medication or began physical therapy, they can ask **“Since that change, have flares become less frequent or less severe? What’s easier to do now?”** The log gives them specific examples to discuss. It cannot establish what caused a change.
 
 - **Symptom log** records a symptom, date and severity from 0 to 10. **Other** accepts up to 180 characters. Marking a flare reveals an optional possible trigger, including **Unknown**. Patients can also record care received and a medication taken.
 - **Overview** shows flare days by month, average flare severity and symptom history. **Between visits** filters the journal by an inclusive date range and offers a compact printout. Adding an entry resets the range.
