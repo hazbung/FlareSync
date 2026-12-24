@@ -267,7 +267,12 @@
           <label>Symptom <select id="symptom">
             <option>Joint pain</option><option>Fatigue</option><option>Morning stiffness</option>
             <option>Dry eyes</option><option>Dry mouth</option><option>Rash</option>
+            <option value="other">Other</option>
           </select></label>
+          <label id="custom-symptom-wrap" hidden>Describe your symptom
+            <input id="custom-symptom" type="text" placeholder="For example, tingling in my fingers"
+              maxlength="180" autocomplete="off" required disabled pattern=".*\S.*">
+          </label>
           <label>Severity <output id="rating" for="score">5 / 10</output>
             <input id="score" aria-label="Symptom severity from 0 to 10" type="range" min="0" max="10" value="5"></label>
           <div class="row"><small>0 · None</small><small>10 · Worst</small></div>
@@ -1020,7 +1025,8 @@
         ? "Choose at least one section." : "";
       field("journal-scope").hidden = !selected.has("Journal");
       field("journal-scope").textContent = selected.has("Medications")
-        ? "Your symptom entries include medication names." : "Medication names are omitted from symptom entries.";
+        ? "Symptom entries include any typed descriptions and medication names."
+        : "Typed symptom descriptions are included. The medication field is omitted.";
     }
 
     field("choices").onchange = event => {
@@ -1257,6 +1263,14 @@
       // Open the view named on the selected navigation button.
       button.onclick = () => showPage(button.dataset.page);
     }
+    // Enable the free-text field only when Other is selected. Preset entries still work as before.
+    function showCustomSymptom() {
+      const custom = field("symptom").value === "other";
+      field("custom-symptom-wrap").hidden = field("custom-symptom").disabled = !custom;
+    }
+    field("symptom").onchange = showCustomSymptom;
+    showCustomSymptom();
+
     // Pick a visual accent for the reported score. The patient alone marks a flare.
     function tone(score) {
       return score < 4 ? "low" : score < 7 ? "moderate" : "high";
@@ -1285,9 +1299,13 @@
         field("remember").checked = true;
         const saved = JSON.parse(savedCopy);
         const choices = new Set(Array.from(field("symptom").options, option => option.value));
+        choices.delete("other");
         if (!Array.isArray(saved)) throw new Error();
         for (const entry of saved) {
-          if (!choices.has(entry?.symptom) || !validDetails(entry) || !Number.isInteger(entry.score) || entry.score < 0 ||
+          const validSymptom = entry?.customSymptom === true
+            ? typeof entry.symptom === "string" && !!entry.symptom.trim() && entry.symptom.length <= field("custom-symptom").maxLength
+            : choices.has(entry?.symptom);
+          if (!validSymptom || !validDetails(entry) || !Number.isInteger(entry.score) || entry.score < 0 ||
               entry.score > 10 || typeof entry.flare !== "boolean" || typeof entry.day !== "string" ||
               !/^\d{4}-\d{2}-\d{2}$/.test(entry.day) || new Date(entry.day).toISOString().slice(0,10) !== entry.day)
             throw new Error();
@@ -1512,10 +1530,13 @@
     // Add a symptom, then refresh the flare totals and dated list.
     field("journal").onsubmit = function (event) {
       event.preventDefault();
+      const customSymptom = field("symptom").value === "other";
+      const symptom = customSymptom ? field("custom-symptom").value.trim() : field("symptom").value;
+      if (!symptom) return;
       const taken = field("taken").value;
       const med = taken === "manual" ? field("custom-med").value.trim() : taken.slice(7);
       reports.push({ trigger: field("flare").checked ? field("trigger").value : "",
-        care: field("care").value, med, day: field("day").value, symptom: field("symptom").value,
+        care: field("care").value, med, day: field("day").value, symptom, customSymptom,
         score: field("score").valueAsNumber, flare: field("flare").checked });
       // Include the new entry even if a previous review used a narrower date range.
       field("since").value = field("through").value = "";
@@ -1524,6 +1545,9 @@
       field("score").value = "5";
       field("score").oninput();
       showPage("overview");
+      if (customSymptom) field("symptom").selectedIndex = 0;
+      field("custom-symptom").value = "";
+      showCustomSymptom();
       field("flare").checked = false;
       for (const id of ["trigger", "care", "taken", "custom-med"]) field(id).value = "";
       followUp();
