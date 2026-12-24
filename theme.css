@@ -1,0 +1,40 @@
+/* FlareSync • Plum & blush. Load after the base design tokens. */
+@media screen {
+  :root {
+    --blush:#F9DEE9; --mist:#FFF1F6; --petal:#F4B8CF; --berry:#96365F;
+    --wine:#493856; --violet:#E4D8F2; --shell:#FCF8FA; --edge:#E6DCE7;
+    --detail-leading:1.7; --divider:rgb(98 84 115 / .28); --badge-radius:2rem;
+    --shadow:0 3px 14px rgb(73 56 86 / .045);
+  }
+  body {background:var(--shell)}
+  header {background:var(--plum); border:0}
+  header .brand,header a {color:var(--white)}
+  header a:focus-visible {outline-color:var(--white)}
+  header .brand svg {background:var(--petal); color:var(--wine); border-radius:50%}
+  h1,h2,h3,#name,#metrics dd {color:var(--wine)}
+  #identity {background:linear-gradient(105deg,var(--blush) 5%,var(--lilac) 90%); border:1px solid var(--edge); border-left:5px solid var(--petal)}
+  #identity .allergies {border-color:var(--divider)}
+  #identity .allergies dt {color:var(--wine)}
+  #views {box-shadow:var(--shadow)}
+  #views button:not([aria-current]) svg,h3 svg,#review summary::marker {color:var(--berry)}
+  #views button[aria-current] svg {color:var(--blush)}
+  #views button:not([aria-current]):hover,.series .records {background:var(--mist)}
+  #metrics div:first-child {background:var(--blush);border-color:var(--blush)}
+  #metrics div:last-child {background:var(--lilac);border-color:var(--lilac)}
+  #metrics div:first-child svg {color:var(--wine);background:var(--petal)}
+  #metrics div:last-child svg {color:var(--wine);background:var(--violet)}
+  #metrics div:first-child dd {color:var(--berry)}
+  #highlights,#Encounter li {border-left-color:var(--petal)}
+  .flare {background:var(--blush);color:var(--berry)}
+  #treatment .records details[open] {background:var(--mist);border-left:4px solid var(--petal);padding:var(--md) var(--space);border-radius:var(--control)}
+  #treatment .records details[open] small {color:var(--ink);line-height:var(--detail-leading)}
+  #treatment .records summary {color:var(--berry);font-weight:var(--strong)}
+  #treatment .score {color:var(--wine);border-radius:var(--badge-radius);padding-inline:var(--md)}
+  #journal label:has(#flare),#choices > label {background:var(--blush);color:var(--wine)}
+  #custom-symptom-wrap input {background:var(--mist)}
+  #options label:has(:checked) {background:var(--mist);border-color:var(--berry)}
+  #log,#sharing,#signed-out,.standalone {border-top:5px solid var(--petal)}
+}
+@media screen and (max-width:47.99rem) {
+  #treatment .records details[open] {padding-top:0;margin-top:var(--sm)}
+}
